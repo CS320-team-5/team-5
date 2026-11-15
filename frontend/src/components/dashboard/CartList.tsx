@@ -1,7 +1,11 @@
 import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
+<<<<<<< HEAD
 import { useState, type FormEvent } from 'react';
 import { joinCart } from '../../services/cart';
+=======
+import theme from "../../styles/theme.module.css";
+>>>>>>> b6878d2 (modified dashboard components to access theme.module.css)
 
 /** Render the current cart data as cards. */
 export function CartList({
@@ -60,7 +64,7 @@ export function CartList({
         <div className="details-row">
           <div>
             <div className="store-title">{cartDetails.store}</div>
-            <div className="info-text small-font">{cartDetails.pickupLocation}</div>
+            <div className={`${theme["info-text"]} ${theme["small-font"]}`}>{cartDetails.pickupLocation}</div>
           </div>
           <div className="spots-left-text" style={oneSpotLeft ? {color: "#B5260B"} : undefined}>
             {cartDetails.openSpots} {!oneSpotLeft ? "spots open" : "spot open!"}
