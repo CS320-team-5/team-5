@@ -1,11 +1,9 @@
 import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
-<<<<<<< HEAD
 import { useState, type FormEvent } from 'react';
 import { joinCart } from '../../services/cart';
-=======
+// @ts-ignore
 import theme from "../../styles/theme.module.css";
->>>>>>> b6878d2 (modified dashboard components to access theme.module.css)
 
 /** Render the current cart data as cards. */
 export function CartList({
