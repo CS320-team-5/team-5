@@ -5,7 +5,6 @@ import { ArrowRight, MapPin } from "lucide-react";
 import { useState } from 'react';
 import { authErrorMessage, resendSignupConfirmation, signUp } from '../services/auth';
 import { getAuthCallbackUrl, safeReturnTo } from '../auth/redirects';
-import "../styles/theme.css";
 import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 
