@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { authErrorMessage, signIn } from "../services/auth";
 import { safeReturnTo } from "../auth/redirects";
-import "../styles/theme.css";
+import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 
 export default function LoginPage() {
@@ -42,9 +42,9 @@ export default function LoginPage() {
   return (
     <main className="signup-page">
       <header className="signup-header">
-        <Link id="left-banner-part" to="/" aria-label="Co-Cart home">
+        <Link className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)"/>
-          <span id="logo-title">Co-Cart</span>
+          <span className={theme["logo-title"]}>Co-Cart</span>
         </Link>
 
         <Link className="login-button" to="/signup">
