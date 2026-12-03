@@ -14,7 +14,6 @@ type StoreOption = {
 };
 
 export function CreateCartPage() {
-  const d = new Date();
   /** Simply accepts a number, turns it into a string, and pads the start with 0s */
   // getFullYear because getYear is deprecated
   // getMonth+1 because getMonth is 0-based
