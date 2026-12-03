@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { MapPin, Send, ShoppingBasket } from 'lucide-react'
-import { getMyProfile, getMyMessageCarts, getCartMessages, getCartMembers, getPublicUser, sendCartMessage, updateMyContribution, } from '../services/message'
+import {
+  confirmCartPayment, getCartMembers, getCartMessages, getMyMessageCarts,
+  getMyProfile, getPublicUser, sendCartMessage, updateMyContribution,
+} from '../services/message'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
 import AppHomeLink from '../components/AppHomeLink'
@@ -9,6 +12,7 @@ import AppHomeLink from '../components/AppHomeLink'
 const initialsFor = (name) => (name || '?').split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase()
 const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const isOpen = (cart) => cart?.status === 'Active' && Date.parse(cart.deadline) > Date.now()
+const noMembers = []
 
 function MessagingPage() {
   const { cartId: routeId } = useParams()
@@ -17,7 +21,8 @@ function MessagingPage() {
   const validId = selectedId != null && Number.isSafeInteger(selectedId) && selectedId > 0
   const [carts, setCarts] = useState([])
   const [profile, setProfile] = useState(null)
-  const [members, setMembers] = useState([])
+  const [roster, setRoster] = useState(null)
+  const [payment, setPayment] = useState(null)
   // Chat data is keyed by cart so responses for cart A cannot appear in cart B.
   const [messagesByCart, setMessagesByCart] = useState({})
   const [names, setNames] = useState({})
@@ -27,7 +32,12 @@ function MessagingPage() {
   const [error, setError] = useState('')
   const [chatError, setChatError] = useState('')
   const messageList = useRef(null)
+  const lastConfirmation = useRef(null)
   const cart = carts.find(item => item.cartid === selectedId)
+  const cartId = cart?.cartid
+  const currentRoster = roster?.cartId === cartId ? roster : null
+  const members = currentRoster?.members ?? noMembers
+  const ownContribution = members.find(member => member.userid === profile?.userid)
   const draft = drafts[selectedId] ?? ''
   const messages = messagesByCart[selectedId] ?? []
   const canSend = isOpen(cart)
@@ -60,9 +70,8 @@ function MessagingPage() {
   }, [])
 
   useEffect(() => {
-    setMembers([])
     setChatError('')
-    if (!validId || loadingCarts || !cart) return
+    if (!validId || loadingCarts || cartId == null) return
     let active = true
     setLoadingChat(true)
     const refresh = async () => {
@@ -84,12 +93,32 @@ function MessagingPage() {
       } catch (reason) { if (active) setChatError(reason.message) }
       finally { if (active) setLoadingChat(false) }
     }
-    refresh()
-    getCartMembers(selectedId).then(result => { if (active) setMembers(result) })
-      .catch(reason => { if (active) setChatError(reason.message) })
-    const interval = window.setInterval(refresh, 5000)
+    let readingMembers = false
+    async function refreshMembers() {
+      if (readingMembers) return
+      readingMembers = true
+      const latest = lastConfirmation.current
+      // A roster read can finish after a newer confirmation for this cart.
+      const isCurrent = () => active && (lastConfirmation.current === latest || lastConfirmation.current?.cartid !== cartId)
+      try {
+        const members = await getCartMembers(cartId)
+        if (isCurrent()) setRoster({ cartId, members })
+      } catch (reason) {
+        if (isCurrent()) setRoster(previous => ({
+          cartId, members: previous?.cartId === cartId ? previous.members : noMembers, error: reason.message,
+        }))
+      } finally {
+        readingMembers = false
+      }
+    }
+    const refreshCart = () => {
+      refresh()
+      refreshMembers()
+    }
+    refreshCart()
+    const interval = window.setInterval(refreshCart, 5000)
     return () => { active = false; window.clearInterval(interval) }
-  }, [selectedId, validId, loadingCarts, cart?.cartid])
+  }, [selectedId, validId, loadingCarts, cartId])
 
   useEffect(() => {
     if (!profile) return
@@ -147,6 +176,24 @@ function MessagingPage() {
     }
   }
   function setDraft(text) { setDrafts(previous => ({ ...previous, [selectedId]: text })) }
+
+  async function confirmPayment() {
+    if (ownContribution?.paymentconfirmed !== false || payment?.pending) return
+    setPayment({ cartId, pending: true })
+    try {
+      const saved = await confirmCartPayment(cartId)
+      if (saved?.paymentconfirmed !== true || saved.userid !== ownContribution.userid || saved.cartid !== cartId) {
+        throw new Error('Could not verify your payment confirmation')
+      }
+      lastConfirmation.current = saved
+      setRoster(previous => previous?.cartId === cartId ? {
+        ...previous, members: previous.members.map(member => member.userid === saved.userid ? saved : member),
+      } : previous)
+      setPayment(null)
+    } catch (reason) {
+      setPayment({ cartId, error: reason.message })
+    }
+  }
 
   async function sendMessage(text, clearDraft = false) {
     const trimmed = text.trim()
@@ -211,7 +258,15 @@ function MessagingPage() {
   }
 
   const memberIds = new Set([cart?.owneruserid, ...members.map(member => member.userid)].filter(Boolean))
-  const listMembers = [...memberIds].map(id => ({ id, name: id === profile?.userid ? (profile.name || 'You') : (names[id] || `User ${id}`), host: id === cart?.owneruserid, own: id === profile?.userid }))
+  const listMembers = [...memberIds].map(id => {
+    const own = id === profile?.userid
+    return {
+      id, own,
+      name: own ? profile.name || 'You' : names[id] || `User ${id}`,
+      host: id === cart?.owneruserid,
+      contribution: members.find(member => member.userid === id),
+    }
+  })
 
   return (
     <div className="dashboard-page messaging-page">
@@ -312,11 +367,29 @@ function MessagingPage() {
             </section>
             <section className="cart-cell" aria-labelledby="members-title">
               <div className="details-row"><h2 id="members-title">Who's in this cart</h2><span className="badge">{listMembers.length} neighbors</span></div>
+              {currentRoster?.error && <p role="alert">{currentRoster.error}</p>}
               <ul className="cart-members">
                 {listMembers.map(member => <li className="status-cell" key={member.id}>
                   <span className="other-account-initials avatar" aria-hidden="true">{initialsFor(member.name)}</span>
-                  <strong>{member.name}{member.own ? ' (You)' : ''}</strong>
-                  {member.host && <span className="badge">Host</span>}
+                  <div className="member-details">
+                    <div>
+                      <strong>{member.name}{member.own ? ' (You)' : ''}</strong>
+                      {member.host && <> <span className="badge group-badge">Host</span></>}
+                    </div>
+                    {member.contribution && <p>
+                      {typeof member.contribution.paymentconfirmed === 'boolean' ? (
+                        <span className={`badge${member.contribution.paymentconfirmed ? '' : ' pending-payment'}`} role={member.own ? 'status' : undefined}>
+                          {member.contribution.paymentconfirmed ? 'Paid' : 'Pending'}
+                        </span>
+                      ) : <span>Payment status unavailable</span>}
+                    </p>}
+                    {member.own && member.contribution?.paymentconfirmed === false && (
+                      <button className="join-button confirm-payment" type="button" disabled={payment?.pending} onClick={confirmPayment}>
+                        {payment?.pending && payment.cartId === cartId ? 'Confirming…' : 'Confirm Payment'}
+                      </button>
+                    )}
+                    {member.own && payment?.cartId === cartId && payment.error && !member.contribution?.paymentconfirmed && <p role="alert">{payment.error}</p>}
+                  </div>
                 </li>)}
               </ul>
             </section>

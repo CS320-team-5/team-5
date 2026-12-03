@@ -36,3 +36,7 @@ class CartParticipant(BaseModel):
         decimal_places=2,
     )
     joindate: date
+
+
+class CartParticipantWithPayment(CartParticipant):
+    paymentconfirmed: bool | None = None
