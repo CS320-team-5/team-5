@@ -16,6 +16,11 @@ export default function SettingsPage() {
   const [user, setUser] = useState<UserRecord | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [location, setLocation] = useState("");
+  const [saving, setSaving] = useState(false);
+
   useEffect(() => {
     const loadUser = async () => {
       try {
@@ -39,6 +44,11 @@ export default function SettingsPage() {
         }
 
         setUser(data);
+
+        setName(data.name ?? "");
+        setEmail(data.email ?? "");
+        setLocation(data.location ?? "");
+
       } catch (err) {
         console.error("Failed to load user:", err);
       } finally {
@@ -48,6 +58,41 @@ export default function SettingsPage() {
 
     loadUser();
   }, []);
+
+  const saveChanges = async () => {
+    if (!user) return;
+
+    try {
+      setSaving(true);
+
+      const { error } = await supabase
+        .from("users")
+        .update({
+          name,
+          email,
+          location,
+        })
+        .eq("userid", user.userid);
+
+      if (error) {
+        throw error;
+      }
+
+      setUser({
+        ...user,
+        name,
+        email,
+        location,
+      });
+
+      alert("Changes saved!");
+    } catch (err) {
+      console.error(err);
+      alert("Failed to save changes.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -104,11 +149,11 @@ export default function SettingsPage() {
               <div className="profile-avatar">📷</div>
 
               <div>
-                <h3>{user.name}</h3>
+                <h3>{name}</h3>
                 <p>Member since October 2023</p>
 
                 <div className="address-pill">
-                  {user.location}
+                  {location}
                 </div>
               </div>
             </div>
@@ -117,8 +162,8 @@ export default function SettingsPage() {
               <label>Full Name</label>
               <input
                 type="text"
-                value={user.name}
-                readOnly
+                value={name}
+                onChange={(e) => setName(e.target.value)}
               />
             </div>
 
@@ -127,8 +172,8 @@ export default function SettingsPage() {
                 <label>Email Address</label>
                 <input
                   type="email"
-                  value={user.email}
-                  readOnly
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
 
@@ -143,18 +188,23 @@ export default function SettingsPage() {
             </div>
 
             <div className="form-group">
-              <label>Default Pickup Location</label>
+              <label>Location</label>
 
-              <select defaultValue="75 Montague">
-                <option>75 Montague St (Brooklyn Heights Lobby)</option>
-                <option>Main Street Pickup Hub</option>
-              </select>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+              />
             </div>
           </section>
 
           <section className="settings-card actions-card">
-            <button className="save-button">
-              Save Changes
+            <button
+              className="save-button"
+              onClick={saveChanges}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save Changes"}
             </button>
 
             <div className="bottom-actions">

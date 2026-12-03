@@ -37,6 +37,11 @@ export default function SignUpPage() {
       } = await supabase.auth.signUp({
         email,
         password,
+        options: {
+          data: {
+            name,
+          },
+        },
       });
 
       if (authError) {
@@ -45,6 +50,17 @@ export default function SignUpPage() {
 
       if (!data.user) {
         throw new Error("User creation failed");
+      }
+
+      const { error: updateError } = await supabase
+        .from("users")
+        .update({
+          location,
+        })
+        .eq("authid", data.user.id);
+
+      if (updateError) {
+        throw updateError;
       }
 
       /*const { error: userError } =
