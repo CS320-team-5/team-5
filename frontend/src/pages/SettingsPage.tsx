@@ -61,7 +61,7 @@ export default function SettingsPage() {
   // }, []);
 
   const saveChanges = async () => {
-    if (!userInfo) return;
+    if (!userInfo || !userInfo.data) return;
 
     try {
       setSaving(true);
