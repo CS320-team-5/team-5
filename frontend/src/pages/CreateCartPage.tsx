@@ -3,10 +3,11 @@ import '../styles/createcart.css';
 // @ts-ignore
 import theme from '../styles/theme.module.css';
 import Banner from '../components/Banner';
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
 import { createCart } from "../services/cart";
 import { createStore, type StoreInput } from "../services/store";
 import { UserRoundGroup } from "lucide-react";
+import { AuthContext } from "../components/AuthProvider";
 
 type StoreOption = {
   storeid: number;
@@ -20,6 +21,8 @@ export function CreateCartPage() {
   // getDate because getDay gets you the DAY OF THE WEEK
 
   //const navigate = useNavigate();
+
+  const { session } = useContext(AuthContext);
 
   const [priceValues, setPriceValues] = useState({
     targetMin: "",
@@ -92,7 +95,7 @@ export function CreateCartPage() {
           minimumamount,
           owneramount: startingAmount,
           notes: notes || null,
-        });
+        }, session);
         setSubmitSuccess(`Cart ${cart.cartid} created successfully.`);
       } catch (error) {
         setSubmitError(
