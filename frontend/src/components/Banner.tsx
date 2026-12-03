@@ -2,87 +2,46 @@ import { Link } from "react-router";
 // @ts-ignore
 import theme from "../styles/theme.module.css"; 
 import { ShoppingBasket } from "lucide-react";
-import AppHomeLink from "./AppHomeLink";
 
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { getCurrentUser, type UserProfile } from "../services/user";
 import { supabase } from "../lib/supabase";
+import { AuthContext } from "./AuthProvider";
 /**
  * Banner appearing on the Active Carts, Cart Creation, Messaging, and Settings pages
  */
 function Banner() {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [profileStatus, setProfileStatus] = useState<
-    "loading" | "ready" | "error"
-  >("loading");
-  useEffect(() => {
-    let active = true;
-    let controller: AbortController | undefined;
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    async function loadProfile() {
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      setProfile(null);
-      setProfileStatus("loading");
-      try {
-        const user = await getCurrentUser(request.signal);
-        if (active && !request.signal.aborted) {
-          setProfile(user);
-          setProfileStatus("ready");
-        }
-      } catch {
-        if (active && !request.signal.aborted) {
-          setProfileStatus("error");
-        }
-      }
-    }
+  
+  const { userInfo, loading } = useContext(AuthContext);
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      controller?.abort();
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        if (active) void loadProfile();
-      }, 0);
-    });
-
-    void loadProfile();
-
-    return () => {
-      active = false;
-      clearTimeout(refreshTimer);
-      controller?.abort();
-      subscription.unsubscribe();
-    };
-  }, []);
-
-  const displayName = profile?.name?.trim() || "Your Account";
-  const nameParts = displayName.split(/\s+/);
-  const initials = (
-    nameParts[0][0] +
-    (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : "")
-  ).toUpperCase();
+  let initials = "U1";
+  let displayName = "You";
+  if (userInfo?.data) {
+    displayName = userInfo.data.name;
+    initials = displayName.split(" ").map(name => name[0]).join("");
+  }
+  //const displayName = "ME";
   return (
     <header className={theme["banner"]}>
-      <AppHomeLink label="Co-Cart home">
+      <Link to={userInfo ? "/dashboard" : "/"} className={theme["left-banner-part"]} aria-label="Co-Cart home">
         <ShoppingBasket color="var(--primary-green)"/>
         <span className={theme["logo-title"]}>Co-Cart</span>
-      </AppHomeLink>
+      </Link>
       <nav className={theme["center-banner-part"]} aria-label="Dashboard navigation">
         <Link className={theme["banner-button"]} to="/dashboard" aria-current="page">Browse Carts</Link>
         <Link className={theme["banner-button"]} to="/create" aria-current="page">Start a Cart</Link>
         <Link className={theme["banner-button"]} to="/messages" aria-current="page">Messages</Link>
       </nav>
-      {profileStatus === "loading" ? (
+      {loading ? (
         <div className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} role="status">
           Loading account...
         </div>
-      ) : profileStatus === "error" ? (
+      ) : userInfo !== null && userInfo.data === null ? (
         <Link
           className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} to="/settings">
           Account
         </Link>
-      ) : profile ? (
+      ) : userInfo !== null && userInfo.data !== null ? (
         <Link
           className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} to="/settings" aria-label="Account Settings">
           <span className={theme["account-initials"]} aria-hidden="true">
