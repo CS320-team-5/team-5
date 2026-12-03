@@ -2,6 +2,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException
+from postgrest.exceptions import APIError
 
 from app.dependencies.auth import get_auth_session
 from app.main import app
@@ -119,6 +120,27 @@ def test_update_contribution_requires_login(client, mock_service):
     )
     assert response.status_code == 401
     mock_service.update_contribution.assert_not_called()
+
+
+def test_confirm_payment_uses_the_signed_in_participant(authenticated_client, fake_db, participant_row):
+    paid = {**participant_row, "paymentconfirmed": True}
+    fake_db.rpc.return_value.execute.return_value.data = [paid]
+
+    response = authenticated_client.put("/api/cart/1/participants/me/payment", json={"userid": 99})
+
+    assert response.status_code == 200
+    assert response.json() == paid
+    fake_db.rpc.assert_called_once_with("confirm_cart_payment", {"p_cartid": 1})
+
+
+def test_payment_requires_login_and_active_participation(client, user_session, fake_db):
+    path = "/api/cart/1/participants/me/payment"
+    assert client.put(path).status_code == 401
+    fake_db.rpc.assert_not_called()
+
+    app.dependency_overrides[get_auth_session] = lambda: user_session
+    fake_db.rpc.return_value.execute.side_effect = APIError({"code": "42501"})
+    assert client.put(path).status_code == 403
 
 
 # Checks that leaving reaches the service and returns an empty response.

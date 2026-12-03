@@ -77,6 +77,12 @@ def update_contribution(
     )
     return rows[0] if rows else None
 
+
+def confirm_payment(db: Client, cart_id: int) -> dict | None:
+    rows = db.rpc("confirm_cart_payment", {"p_cartid": cart_id}).execute().data
+    return rows[0] if rows else None
+
+
 #Leave the cart and update ownership and totals together.
 def leave_cart(
     db: Client,

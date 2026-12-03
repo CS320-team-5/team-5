@@ -2,7 +2,12 @@ from fastapi import HTTPException
 from httpx import RequestError
 from postgrest.exceptions import APIError
 from ..dependencies.auth import AuthSession
-from ..models.cartparticipant import CartParticipant, ParticipantJoin, ParticipantUpdate
+from ..models.cartparticipant import (
+    CartParticipant,
+    CartParticipantWithPayment,
+    ParticipantJoin,
+    ParticipantUpdate,
+)
 from ..repositories import cartparticipant as participant_repository
 from . import cart as cart_service
 
@@ -10,7 +15,7 @@ from . import cart as cart_service
 def get_active_participants(
     cart_id: int,
     session: AuthSession,
-) -> list[CartParticipant]:
+) -> list[CartParticipantWithPayment]:
     cart_service.get_cart(
         db=session.db,
         cart_id=cart_id,
@@ -39,7 +44,7 @@ def get_active_participants(
             "Could not reach Supabase",
         ) from error
 
-    return [CartParticipant(**row) for row in rows]
+    return [CartParticipantWithPayment(**row) for row in rows]
 
 def _raise_database_error(error: APIError | RequestError) -> None:
     if isinstance(error, RequestError):
@@ -102,6 +107,19 @@ def update_contribution(
             "Contribution update returned no participant",
         )
     return CartParticipant(**row)
+
+
+def confirm_payment(cart_id: int, session: AuthSession) -> CartParticipantWithPayment:
+    try:
+        row = participant_repository.confirm_payment(db=session.db, cart_id=cart_id)
+    except (APIError, RequestError) as error:
+        _raise_database_error(error)
+
+    if row is None or row.get("paymentconfirmed") is not True:
+        raise HTTPException(502, "Could not verify your payment confirmation")
+
+    return CartParticipantWithPayment(**row)
+
 
 def leave_cart(
     cart_id: int,

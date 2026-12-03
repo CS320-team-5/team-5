@@ -1,6 +1,6 @@
 import { getSession } from './auth'
 
-async function api(path, options = {}) {
+async function api(path, options = {}, fallback = 'Could not load cart messages.') {
   const session = await getSession()
   if (!session?.access_token) throw new Error('Please log in to use cart messages.')
   const response = await fetch(path, {
@@ -14,7 +14,7 @@ async function api(path, options = {}) {
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const detail = data?.detail
-    throw new Error(typeof detail === 'string' ? detail : 'Could not load cart messages.')
+    throw new Error(typeof detail === 'string' ? detail : fallback)
   }
   return data
 }
@@ -23,6 +23,9 @@ export const getMyProfile = () => api('/api/user/me')
 export const getMyMessageCarts = () => api('/api/message/carts')
 export const getCartMessages = (id) => api(`/api/message/cart/${id}`)
 export const getCartMembers = (id) => api(`/api/cart/${id}/participants`)
+export const confirmCartPayment = (id) => api(`/api/cart/${id}/participants/me/payment`, {
+  method: 'PUT',
+}, 'Could not confirm your payment.')
 export const getPublicUser = (id) => api(`/api/user/${id}`)
 export const sendCartMessage = (id, text) => api(`/api/message/cart/${id}`, {
   method: 'POST', body: JSON.stringify({ messagetext: text.trim() }),
