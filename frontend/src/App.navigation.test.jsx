@@ -100,3 +100,39 @@ test('dashboard messages link opens cart conversation selection', async () => {
   expect(window.location.pathname).toBe('/messages')
   expect(screen.getByRole('heading', { name: 'Select a cart conversation' })).toBeTruthy()
 })
+
+test('a cart participant can confirm their own payment', async () => {
+  const user = userEvent.setup()
+  setSession(session)
+
+  const contribution = { cartid: 3, userid: 2, amountcontributed: '15.50', paymentconfirmed: false }
+  const paymentUrl = '/api/cart/3/participants/me/payment'
+  const responses = {
+    '/api/user/me': { userid: 2, name: 'Riley' },
+    '/api/user/1': { userid: 1, name: 'Alex' },
+    '/api/message/carts': [{ cartid: 3, owneruserid: 1, currentamount: '35.50', minimumamount: '50.00' }],
+    '/api/message/cart/3': [],
+    '/api/cart/3/participants': [
+      { ...contribution, userid: 1, amountcontributed: '20.00' },
+      contribution,
+    ],
+    [paymentUrl]: { ...contribution, paymentconfirmed: true },
+  }
+  const mockFetch = vi.fn(async url => Response.json(responses[url]))
+  vi.stubGlobal('fetch', mockFetch)
+  renderApp('/messages/3')
+
+  const confirm = await screen.findByRole('button', { name: 'Confirm Payment' })
+  expect(confirm.closest('li').textContent).toContain('Riley (You)')
+  expect(screen.getAllByText('Pending')).toHaveLength(2)
+  expect(screen.queryByText(/\$(15\.50|20\.00)/)).toBeNull()
+
+  await user.click(confirm)
+  expect(await screen.findByText('Paid')).toBeTruthy()
+  expect(screen.getByText('Pending')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
+  expect(screen.getByText('$35.50')).toBeTruthy()
+  expect(mockFetch).toHaveBeenCalledWith(paymentUrl, {
+    method: 'PUT', headers: { Authorization: `Bearer ${session.access_token}` },
+  })
+})

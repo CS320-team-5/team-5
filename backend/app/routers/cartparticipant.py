@@ -1,9 +1,13 @@
 from fastapi import APIRouter, Depends, Path, Response
 
 from ..dependencies.auth import AuthSession, get_auth_session
-from ..models.cartparticipant import CartParticipant
+from ..models.cartparticipant import (
+    CartParticipant,
+    CartParticipantWithPayment,
+    ParticipantJoin,
+    ParticipantUpdate,
+)
 from ..services import cartparticipant as participant_service
-from ..models.cartparticipant import CartParticipant, ParticipantJoin, ParticipantUpdate
 
 router = APIRouter(
     prefix="/api/cart",
@@ -13,7 +17,7 @@ router = APIRouter(
 
 @router.get(
     "/{cart_id}/participants",
-    response_model=list[CartParticipant],
+    response_model=list[CartParticipantWithPayment],
 )
 def get_active_participants(
     cart_id: int = Path(gt=0),
@@ -54,6 +58,18 @@ def update_contribution(
         body=body,
         session=session,
     )
+
+
+@router.put(
+    "/{cart_id}/participants/me/payment",
+    response_model=CartParticipantWithPayment,
+)
+def confirm_payment(
+    cart_id: int = Path(gt=0),
+    session: AuthSession = Depends(get_auth_session),
+):
+    return participant_service.confirm_payment(cart_id=cart_id, session=session)
+
 
 @router.delete(
     "/{cart_id}/participants/me",

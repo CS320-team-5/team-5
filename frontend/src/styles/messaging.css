@@ -201,8 +201,22 @@
   gap: 8px;
 }
 
-.messaging-page .cart-members .badge {
-  margin-left: auto;
+.messaging-page .member-details {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.messaging-page .pending-payment {
+  background: #FFF0EC;
+  color: #9F280F;
+}
+
+.messaging-page .confirm-payment {
+  justify-self: start;
+  padding: 6px 10px;
+  font-size: 12px;
 }
 
 .messaging-page .pickup-details h2 {
@@ -325,7 +339,8 @@
   gap: 5px;
 }
 
-.messaging-page .composer button:disabled {
+.messaging-page .composer button:disabled,
+.messaging-page .confirm-payment:disabled {
   opacity: 0.65;
   cursor: default;
 }
