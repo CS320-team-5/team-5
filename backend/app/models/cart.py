@@ -38,4 +38,5 @@ class Cart(CartBase):
     cartid: int
     owneruserid: int
     status: CartStatus = "Active"
+    max_cart_participants: int | None = None
     currentamount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2,)
