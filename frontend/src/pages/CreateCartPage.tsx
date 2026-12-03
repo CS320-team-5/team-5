@@ -176,7 +176,7 @@ export function CreateCartPage() {
         storetype: newStoreType,
         address: newStoreAddress.trim() || null,
         minimumorderamount: minimum,
-      });
+      }, session);
       setStores((previous) => [...previous, store]);
       setStoreName(store.enterprisename);
       setSelectedStoreId(store.storeid);
