@@ -31,14 +31,14 @@ export function AuthProvider({ children }: { children: React.ReactElement }) {
       data: { subscription } 
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session); 
-      setLoading(Boolean(session)); // still loading only if session found, otherwise false
+      setLoading(false); // still loading only if session found, otherwise false
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
   // second useEffect for getting profile info
-  const userId = currSession?.user.id;
+  const userId = currSession?.user?.id;
   useEffect(() => {
     if (userId) 
       supabase
