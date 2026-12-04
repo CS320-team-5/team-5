@@ -70,7 +70,7 @@ function Banner() {
       <nav id="center-banner-part" aria-label="Dashboard navigation">
         <Link className="banner-button" to="/dashboard" aria-current="page">Browse Carts</Link>
         <Link className="banner-button" to="/create" aria-current="page">Start a Cart</Link>
-        <Link className="banner-button" to="/messages" aria-current="page">Messages</Link>
+        <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
       </nav>
       {profileStatus === "loading" ? (
         <div id="right-banner-part" className="account-pill" role="status">

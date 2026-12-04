@@ -7,7 +7,7 @@ import App from './App.jsx'
 import { supabase } from './lib/supabase'
 
 vi.mock('./lib/supabase', () => ({
-  supabase: { auth: { getSession: vi.fn(), onAuthStateChange: vi.fn(), signOut: vi.fn() } },
+  supabase: { auth: { getSession: vi.fn(), getUser: vi.fn(), onAuthStateChange: vi.fn(), signOut: vi.fn(),},},
 }))
 
 const session = { access_token: 'test-access-token' }
@@ -21,7 +21,13 @@ function setSession(currentSession) {
   })
 }
 
-beforeEach(() => setSession(null))
+beforeEach(() => {
+  setSession(null)
+  supabase.auth.getUser.mockResolvedValue({
+    data: { user: null },
+    error: null,
+  })
+})
 
 afterEach(() => {
   cleanup()
@@ -96,7 +102,7 @@ test.each([
 test('dashboard messages link opens cart conversation selection', async () => {
   const user = userEvent.setup()
   renderApp('/dashboard')
-  await user.click(screen.getByRole('link', { name: 'Messages' }))
+  await user.click(screen.getByRole('link', { name: 'My Carts' }))
   expect(window.location.pathname).toBe('/messages')
   expect(screen.getByRole('heading', { name: 'Select a cart conversation' })).toBeTruthy()
 })

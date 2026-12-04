@@ -414,3 +414,58 @@
     min-height: 0;
   }
 }
+
+.messaging-page .contribution-form {
+  margin-block: 20px;
+}
+
+.messaging-page .contribution-form label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.messaging-page .contribution-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.messaging-page .contribution-controls input {
+  flex: 1;
+  min-width: 120px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #0b1c33;
+  font: inherit;
+}
+
+.messaging-page .contribution-controls input:focus-visible {
+  outline: 2px solid var(--primary-green);
+  outline-offset: 2px;
+}
+
+.messaging-page .contribution-controls .join-button {
+  width: auto;
+  margin: 0;
+  padding: 12px 16px;
+}
+
+.messaging-page .contribution-controls input:disabled,
+.messaging-page .contribution-controls button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.messaging-page .contribution-form [role="alert"] {
+  color: #b42318;
+}
+
+.messaging-page .contribution-form [role="status"] {
+  color: var(--primary-green);
+}

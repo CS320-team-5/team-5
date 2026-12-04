@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { MapPin, Send, ShoppingBasket } from 'lucide-react'
 import {
   confirmCartPayment, getCartMembers, getCartMessages, getMyMessageCarts,
-  getMyProfile, getPublicUser, sendCartMessage,
+  getMyProfile, getPublicUser, sendCartMessage, updateMyContribution,
 } from '../services/message'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
@@ -42,7 +42,21 @@ function MessagingPage() {
   const messages = messagesByCart[selectedId] ?? []
   const canSend = isOpen(cart)
   const percentage = cart?.minimumamount ? Math.round(Number(cart.currentamount) / Number(cart.minimumamount) * 100) : 0
-
+  const [contribution, setContribution] = useState('')
+  const [savingContribution, setSavingContribution] = useState(false)
+  const [contributionError, setContributionError] = useState('')
+  const [contributionSuccess, setContributionSuccess] = useState('')
+  const myParticipant = members.find(
+    member =>
+      member.cartid === selectedId &&
+      member.userid === profile?.userid &&
+      member.status === 'Active'
+  )
+  useEffect(() => {
+    setContribution(myParticipant ? String(myParticipant.amountcontributed) : '')
+    setContributionError('')
+    setContributionSuccess('')
+  }, [selectedId, myParticipant?.amountcontributed])
   useEffect(() => {
     let active = true
     Promise.all([getMyProfile(), getMyMessageCarts()]).then(([user, result]) => {
@@ -121,7 +135,46 @@ function MessagingPage() {
   useEffect(() => {
     if (messageList.current) messageList.current.scrollTop = messageList.current.scrollHeight
   }, [messages, selectedId])
-
+  async function saveContribution(event) {
+    event.preventDefault()
+    if (!myParticipant || !isOpen(cart) || savingContribution) return
+    const amount = contribution.trim()
+    if (!/^\d+(\.\d{1,2})?$/.test(amount)) {
+      setContributionError(
+        'Enter a nonnegative amount with no more than two decimal places.'
+      )
+      setContributionSuccess('')
+      return
+    }
+    const targetCartId = selectedId
+    setSavingContribution(true)
+    setContributionError('')
+    setContributionSuccess('')
+    try {
+      const saved = await updateMyContribution(targetCartId, amount)
+      setMembers(previous =>
+        previous.map(member =>
+          member.cartid === targetCartId &&
+          member.userid === saved.userid
+            ? saved
+            : member
+        )
+      )
+      try {
+        const updatedCarts = await getMyMessageCarts()
+        setCarts(updatedCarts)
+        setContributionSuccess('Contribution saved.')
+      } catch {
+        setContributionError(
+          'Your contribution was saved, but the cart total could not refresh. Reload the page.'
+        )
+      }
+    } catch (reason) {
+      setContributionError(reason.message || 'Could not save contribution.')
+    } finally {
+      setSavingContribution(false)
+    }
+  }
   function setDraft(text) { setDrafts(previous => ({ ...previous, [selectedId]: text })) }
 
   async function confirmPayment() {
@@ -225,7 +278,7 @@ function MessagingPage() {
         <nav id="center-banner-part" aria-label="Main navigation">
           <Link className="banner-button" to="/dashboard">Browse Carts</Link>
           <Link className="banner-button" to="/create">Start a Cart</Link>
-          <Link className="banner-button" to="/messages" aria-current="page">Messages</Link>
+          <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
         </nav>
         <div id="right-banner-part"><span className="pill">{profile?.name || 'CoCart'}</span></div>
       </header>
@@ -238,10 +291,10 @@ function MessagingPage() {
         </section>}
         <div className="messaging-layout">
           <aside className="cart-cell conversation-list" aria-labelledby="chats-title">
-            <div className="details-row"><h2 id="chats-title">Cart Conversations</h2><span className="badge">{carts.length} Carts</span></div>
+            <div className="details-row"><h2 id="chats-title">My Carts</h2><span className="badge">{carts.length} Carts</span></div>
             {loadingCarts && <p role="status">Loading carts…</p>}
             {error && <p role="alert">{error}</p>}
-            {!loadingCarts && !error && carts.length === 0 && <p>No cart conversations yet.</p>}
+            {!loadingCarts && !error && carts.length === 0 && <p>You haven’t joined or created any carts yet.</p>}
             <ul>
               {carts.map(conversation => (
                 <li key={conversation.cartid}>
@@ -255,6 +308,57 @@ function MessagingPage() {
           </aside>
           {cart && <div className="cart-details">
             <section className="cart-cell cart-progress" aria-labelledby="progress-title">
+                {myParticipant && (
+                  <form className="contribution-form" onSubmit={saveContribution}>
+                    <label htmlFor="contribution-amount">
+                      Your contribution
+                    </label>
+                    <div className="contribution-controls">
+                      <input
+                        id="contribution-amount"
+                        type="number"
+                        min="0"
+                        max="99999999.99"
+                        step="0.01"
+                        required
+                        value={contribution}
+                        onBlur={() => {
+                          const amount = Number(contribution)
+                          if (
+                            contribution.trim() !== '' &&
+                            Number.isFinite(amount) &&
+                            amount >= 0
+                          ) {
+                            setContribution(amount.toFixed(2))
+                          }
+                        }}
+                        onChange={event => {
+                          setContribution(event.target.value)
+                          setContributionError('')
+                          setContributionSuccess('')
+                        }}
+                        disabled={savingContribution || !isOpen(cart)}
+                      />
+
+                      <button
+                        className="join-button"
+                        type="submit"
+                        disabled={savingContribution || !isOpen(cart)}
+                      >
+                        {savingContribution ? 'Saving…' : 'Save contribution'}
+                      </button>
+                    </div>
+                    {contributionError && (
+                      <p role="alert">{contributionError}</p>
+                    )}
+                    {contributionSuccess && (
+                      <p role="status">{contributionSuccess}</p>
+                    )}
+                    {!isOpen(cart) && (
+                      <p>Contributions cannot be changed after the cart closes.</p>
+                    )}
+                  </form>
+                )}
               <div className="details-row"><h2 id="progress-title">Group Cart Progress</h2><strong>{percentage}% of goal</strong></div>
               <div className="progress-track" role="progressbar" aria-label="Group cart delivery minimum" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(percentage, 100))} aria-valuetext={`${percentage}% of goal`}>
                 <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(percentage, 100))}%` }} />

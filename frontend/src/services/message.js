@@ -30,3 +30,8 @@ export const getPublicUser = (id) => api(`/api/user/${id}`)
 export const sendCartMessage = (id, text) => api(`/api/message/cart/${id}`, {
   method: 'POST', body: JSON.stringify({ messagetext: text.trim() }),
 })
+export const updateMyContribution = (id, amount) =>
+  api(`/api/cart/${id}/participants/me`, {
+    method: 'PATCH',
+    body: JSON.stringify({ amountcontributed: amount }),
+  })
