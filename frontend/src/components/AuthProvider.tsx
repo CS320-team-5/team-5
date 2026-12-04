@@ -1,8 +1,8 @@
 import { type Session, type User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { createContext, useEffect, useState } from 'react';
-import { getSession } from '../services/auth';
 import { UserRecord } from "../types/user";
+import { getUserData } from '../services/getUser';
 
 interface AuthContextType {
   session: Session | null;
@@ -39,18 +39,26 @@ export function AuthProvider({ children }: { children: React.ReactElement }) {
 
   // second useEffect for getting profile info
   const userId = currSession?.user?.id;
+
+
   useEffect(() => {
-    if (userId) 
-      supabase
-        .from("users")
-        .select("*")
-        .eq("authid", userId)
-        .single()
-        .then(
-          res => { setUser({ user: currSession.user, data: res.data }); console.log(`user info: ${JSON.stringify(res.data)}`); setLoading(false); },
-          err => { console.error(`error retrieving user data: ${err}`); setLoading(false); }
-        );
-    else setLoading(false);
+    if (userId) {
+      // tiny wrapper around the getUserData function that assigns the acquired values
+      const dummyFunc = async (userId: string) => {
+        try {
+          const data = await getUserData(userId);
+          console.log(`user info: ${JSON.stringify(data)}`);
+          setUser({ user: currSession.user, data: data });
+        } catch (err) {
+          console.error(`error retrieving user data: ${err}`);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      dummyFunc(userId);
+
+    } else setLoading(false);
   }, [userId]);
 
   return (

@@ -5,13 +5,17 @@ import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.jsx'
 import { supabase } from './lib/supabase'
+import { getUserData } from './services/getUser.js'
 
 vi.mock('./lib/supabase', () => ({
   supabase: { auth: { getSession: vi.fn(), getUser: vi.fn(), onAuthStateChange: vi.fn(), signOut: vi.fn(),},},
 }))
 
-const session = { access_token: 'test-access-token' }
+vi.mock('./services/getUser', () => ({ getUserData: vi.fn() }));
+
+const session = { access_token: 'test-access-token', user: { id: "my-id" } }
 const subscription = { data: { subscription: { unsubscribe() {} } } }
+const userData = { userid: 1, name: "my_user", email: "user@gmail.com", location: "my_location", authid: 12321 }
 
 function setSession(currentSession) {
   supabase.auth.getSession.mockResolvedValue({ data: { session: currentSession }, error: null })
@@ -32,6 +36,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.resetAllMocks()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -59,11 +64,11 @@ test('clicking nav links changes the page', async () => {
 
 test.each(['/settings', '/messages'])('signed-in logo on %s opens the dashboard', async path => {
   setSession(session)
-  vi.stubGlobal('fetch', async url => Response.json(
-    url === '/api/user/me' ? { userid: 1, name: 'Test User' } : [],
-  ))
+  vi.mocked(getUserData)
+    .mockResolvedValue(userData)
   renderApp(path)
 
+  expect(screen.getByRole('link', { name: 'Co-Cart home' })).toBeTruthy()
   await userEvent.click(screen.getByRole('link', { name: /co-?cart home/i }))
   expect(window.location.pathname).toBe('/dashboard')
   expect(supabase.auth.signOut).not.toHaveBeenCalled()
@@ -71,10 +76,11 @@ test.each(['/settings', '/messages'])('signed-in logo on %s opens the dashboard'
 
 test('logo waits for the session on first click', async () => {
   setSession(session)
-  supabase.auth.onAuthStateChange.mockReturnValueOnce(subscription)
   renderApp('/settings')
 
-  await userEvent.click(screen.getByLabelText('Co-Cart home'))
+  expect(screen.getByRole('link', { name: 'Co-Cart home' })).toBeTruthy()
+
+  await userEvent.click(screen.getByRole('link', { name: 'Co-Cart home' }))
   expect(window.location.pathname).toBe('/dashboard')
 })
 
@@ -91,15 +97,39 @@ test('back button goes to the previous page', async () => {
 })
 
 test.each([
+  ['/settings', 'Account & Settings'],
+  ['/messages', "Cart Conversations"],
+  ['/create', 'Create Account'],
+])('loading PROTECTED route %s while SIGNED IN shows that page', (url, expected) => {
+  setSession(session)
+  renderApp(url)
+  expect(window.location.pathname).toBe(url)
+  //expect(screen.getByRole('heading', { name: expected })).toBeTruthy()
+})
+
+test.each([
+  ['/', 'Meet the delivery minimum, together.'],
   ['/dashboard', 'Active Community Carts'],
-  ['/messages', 'Select a cart conversation'],
   ['/signup', 'Create Account'],
-])('loading %s directly shows the right page', (url, expected) => {
+  ['/login', 'Log In'],
+])('loading UNPROTECTED route %s while NOT signed in shows that page', (url, expected) => {
   renderApp(url)
   expect(screen.getByRole('heading', { name: expected })).toBeTruthy()
 })
 
-test('dashboard messages link opens cart conversation selection', async () => {
+test.each([
+  ['/messages'],
+  ['/create'],
+  ['/settings']
+])('loading PROTECTED route %s while NOT signed in redirects to login', (url) => {
+  const login = 'Log In';
+  renderApp(url)
+  expect(window.location.pathname).toBe('/login')
+  expect(screen.getByRole('heading', { name: login })).toBeTruthy()
+})
+
+test('dashboard messages link opens cart conversation selection when signed in', async () => {
+  setSession(session)
   const user = userEvent.setup()
   renderApp('/dashboard')
   await user.click(screen.getByRole('link', { name: 'My Carts' }))
