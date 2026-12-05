@@ -1,5 +1,6 @@
-import { getSession } from "./auth";
+//import { getSession } from "./auth";
 import type { CartDetails } from "../types/cart";
+import { type Session } from "@supabase/supabase-js";
 
 export type CreateCartInput = {
   storeid: number;
@@ -18,9 +19,9 @@ export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
 };
 
 export async function createCart(
-  values: CreateCartInput
+  values: CreateCartInput,
+  session: Session | null,
 ): Promise<CreatedCart> {
-  const session = await getSession();
   if (!session?.access_token) {
     throw new Error("Please log in before creating a cart.");
   }

@@ -1,5 +1,38 @@
 import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
+// @ts-ignore
+import theme from "../../styles/theme.module.css";
+
+function formatTimeDiff(minutes: number): string {
+
+  // minutes to 28 days; this threshold is enough to just return a date
+  if (minutes > 40320) {
+    const deadline = new Date(new Date().getTime() + minutes * 60 * 1000);
+    return Intl.DateTimeFormat(
+      "en-US", 
+      { dateStyle: "short", timeStyle: "short" }
+    ).format(deadline);
+  }
+
+  const MIN_TO_DAYS = 1440;
+  const MIN_TO_HOURS = 60;
+  let rem_minutes = minutes;
+  let result = "";
+  if (rem_minutes >= 1440) {
+    const days = Math.floor(rem_minutes / MIN_TO_DAYS);
+    rem_minutes %= 1440;
+    result += days+"d ";
+  } 
+  if (rem_minutes >= 60) {
+    const hours = Math.floor(rem_minutes / MIN_TO_HOURS);
+    rem_minutes %= 60;
+    result += hours+"h ";
+  }
+  if (rem_minutes > 0)
+    result += rem_minutes+"m";
+
+  return result.trim() + " left";
+}
 
 /** Render the current cart data as cards. */
 export function CartList({ cartList }: { cartList: CartDetails[] }) {
@@ -21,13 +54,13 @@ export function CartList({ cartList }: { cartList: CartDetails[] }) {
               {cartDetails.owner}
           </div>
           <div className="timer-pill" style={nearDeadline ? {color: "#B5260B"} : undefined}>
-            {cartDetails.timeLeft}m left
+            {formatTimeDiff(cartDetails.timeLeft)}
           </div>
         </div>
         <div className="details-row">
           <div>
             <div className="store-title">{cartDetails.store}</div>
-            <div className="info-text small-font">{cartDetails.pickupLocation}</div>
+            <div className={`${theme["info-text"]} ${theme["small-font"]}`}>{cartDetails.pickupLocation}</div>
           </div>
           <div className="spots-left-text" style={oneSpotLeft ? {color: "#B5260B"} : undefined}>
             {cartDetails.openSpots} {!oneSpotLeft ? "spots open" : "spot open!"}

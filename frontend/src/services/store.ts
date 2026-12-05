@@ -1,4 +1,5 @@
-import { getSession } from "./auth";
+import { type Session } from "@supabase/supabase-js";
+//import { getSession } from "./auth";
 
 export type StoreInput = {
   enterprisename: string;
@@ -11,8 +12,7 @@ export type Store = StoreInput & {
   storeid: number;
 };
 
-export async function createStore(values: StoreInput): Promise<Store> {
-  const session = await getSession();
+export async function createStore(values: StoreInput, session: Session | null): Promise<Store> {
   if (!session?.access_token) {
     throw new Error("Please log in before adding a store.");
   }

@@ -1,13 +1,17 @@
 import '../styles/signup.css';
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { signIn } from "../services/auth";
-import "../styles/theme.css";
+import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+
+  // get prev location (the place the user was located before going to login)
+  // assuming the user came from a different page, we use that page
+  const prevLocation = useLocation().state?.from?.pathname ?? "/dashboard";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,7 +33,8 @@ export default function LoginPage() {
         throw new Error("Login did not create a session. Please try again.");
       }
 
-      navigate("/create");
+      // navigate to previous, and replace in history
+      navigate(prevLocation, { replace: true });
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not log in."
@@ -42,9 +47,9 @@ export default function LoginPage() {
   return (
     <main className="signup-page">
       <header className="signup-header">
-        <Link id="left-banner-part" to="/" aria-label="Co-Cart home">
+        <Link className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)"/>
-          <span id="logo-title">Co-Cart</span>
+          <span className={theme["logo-title"]}>Co-Cart</span>
         </Link>
 
         <Link className="login-button" to="/signup">

@@ -1,8 +1,11 @@
+// @ts-ignore
 import "../styles/settings.css";
+// @ts-ignore
 import "../styles/dashboard.css";
 import Banner from "../components/Banner"
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
 import { supabase } from "../lib/supabase";
+import { AuthContext } from "../components/AuthProvider";
 
 type UserRecord = {
   userid: number;
@@ -13,54 +16,52 @@ type UserRecord = {
 };
 
 export default function SettingsPage() {
-  const [user, setUser] = useState<UserRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  //const [user, setUser] = useState<UserRecord | null>(null);
+  //const [loading, setLoading] = useState(true);
+
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const {
-          data: { user: authUser },
-        } = await supabase.auth.getUser();
+  const { userInfo, loading } = useContext(AuthContext);
 
-        if (!authUser) {
-          setLoading(false);
-          return;
-        }
+  // useEffect(() => {
+  //   const loadUser = async () => {
+  //     try {
+  //       const {
+  //         data: { user: authUser },
+  //       } = await supabase.auth.getUser();
 
-        const { data, error } = await supabase
-          .from("users")
-          .select("*")
-          .eq("authid", authUser.id)
-          .single();
+  //       if (!authUser) {
+  //         setLoading(false);
+  //         return;
+  //       }
 
-        if (error) {
-          throw error;
-        }
+  //       const { data, error } = await supabase
+  //         .from("users")
+  //         .select("*")
+  //         .eq("authid", authUser.id)
+  //         .single();
 
-        setUser(data);
+  //       if (error) {
+  //         throw error;
+  //       }
 
-        setName(data.name ?? "");
-        setEmail(data.email ?? "");
-        setLocation(data.location ?? "");
+  //       setUser(data);
+  //     } catch (err) {
+  //       console.error("Failed to load user:", err);
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   };
 
-      } catch (err) {
-        console.error("Failed to load user:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadUser();
-  }, []);
+  //   loadUser();
+  // }, []);
 
   const saveChanges = async () => {
-    if (!user) return;
+    if (!userInfo || !userInfo.data) return;
 
     try {
       setSaving(true);
@@ -72,18 +73,11 @@ export default function SettingsPage() {
           email,
           location,
         })
-        .eq("userid", user.userid);
+        .eq("userid", userInfo.data.userid);
 
       if (error) {
         throw error;
       }
-
-      setUser({
-        ...user,
-        name,
-        email,
-        location,
-      });
 
       alert("Changes saved!");
     } catch (err) {
@@ -105,7 +99,7 @@ export default function SettingsPage() {
     );
   }
 
-  if (!user) {
+  if (!userInfo || !userInfo.data) {
     return (
       <div className="dashboard-page">
         <Banner />
@@ -149,11 +143,11 @@ export default function SettingsPage() {
               <div className="profile-avatar">📷</div>
 
               <div>
-                <h3>{name}</h3>
+                <h3>{userInfo.data.name}</h3>
                 <p>Member since October 2023</p>
 
                 <div className="address-pill">
-                  {location}
+                  {userInfo.data.location}
                 </div>
               </div>
             </div>
@@ -162,8 +156,8 @@ export default function SettingsPage() {
               <label>Full Name</label>
               <input
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                value={userInfo.data.name}
+                readOnly
               />
             </div>
 
@@ -172,8 +166,8 @@ export default function SettingsPage() {
                 <label>Email Address</label>
                 <input
                   type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={userInfo.data.email}
+                  readOnly
                 />
               </div>
 
