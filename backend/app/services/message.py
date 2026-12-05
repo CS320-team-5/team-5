@@ -1,6 +1,5 @@
 """Cart access and message ownership checks; DB RLS remains the final gate."""
 from typing import NoReturn
-from datetime import datetime, timezone
 from ..models.cart import Cart
 
 from fastapi import HTTPException
@@ -29,8 +28,6 @@ def _access_cart(session: AuthSession, cart_id: int) -> dict:
         cart = repository.find_cart(session.db, cart_id)
         if cart is None:
             raise HTTPException(404, "Cart not found")
-        if cart["owneruserid"] == session.user_id:
-            return cart
         if repository.find_active_participant(session.db, cart_id, session.user_id):
             return cart
     except (APIError, RequestError) as error:
@@ -46,14 +43,9 @@ def get_message_carts(session: AuthSession) -> list[Cart]:
         _db_error(error)
 
 
-def _require_open_cart(cart: dict) -> None:
-    if cart.get("status") != "Active":
-        raise HTTPException(409, "Cannot send messages to an inactive cart")
-    deadline = cart.get("deadline")
-    if deadline is None:
-        raise HTTPException(409, "Cart deadline is missing")
-    if datetime.fromisoformat(str(deadline).replace("Z", "+00:00")) <= datetime.now(timezone.utc):
-        raise HTTPException(409, "Cannot send messages after the cart deadline")
+def _require_messaging_cart(cart: dict) -> None:
+    if cart.get("status") not in {"Active", "Closed"}:
+        raise HTTPException(409, "Cannot send messages to a completed or canceled cart")
 
 
 def get_cart_messages(session: AuthSession, cart_id: int, limit: int) -> list[Message]:
@@ -67,7 +59,7 @@ def get_cart_messages(session: AuthSession, cart_id: int, limit: int) -> list[Me
 
 def create_cart_message(session: AuthSession, cart_id: int, body: MessageCreate) -> Message:
     cart = _access_cart(session, cart_id)
-    _require_open_cart(cart)
+    _require_messaging_cart(cart)
     try:
         row = repository.create_message(session.db, cart_id, session.user_id, body.messagetext)
     except (APIError, RequestError) as error:

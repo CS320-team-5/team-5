@@ -82,10 +82,34 @@ def test_update_empty_payload_skips_write(db, repo):
     repo.update_store_record.assert_not_called()
 
 
-def test_update_rejects_explicit_null(db, repo):
+def test_update_rejects_explicit_null_address(db, repo):
     repo.find_store.return_value = Store(**ROW)
     with pytest.raises(HTTPException) as error:
         service.update_store(db, 1, StoreUpdate(address=None))
+    assert error.value.status_code == 422
+    repo.update_store_record.assert_not_called()
+
+
+def test_update_allows_clearing_coordinate_pair(db, repo):
+    repo.find_store.return_value = Store(**{
+        **ROW, "latitude": "42.0", "longitude": "-71.0",
+    })
+    repo.update_store_record.return_value = [{
+        **ROW, "latitude": None, "longitude": None,
+    }]
+    result = service.update_store(
+        db, 1, StoreUpdate(latitude=None, longitude=None)
+    )
+    assert result.latitude is None and result.longitude is None
+    repo.update_store_record.assert_called_once_with(
+        db, 1, {"latitude": None, "longitude": None}
+    )
+
+
+def test_update_still_rejects_null_for_required_fields(db, repo):
+    repo.find_store.return_value = Store(**ROW)
+    with pytest.raises(HTTPException) as error:
+        service.update_store(db, 1, StoreUpdate(enterprisename=None))
     assert error.value.status_code == 422
     repo.update_store_record.assert_not_called()
 

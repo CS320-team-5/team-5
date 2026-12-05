@@ -1,30 +1,54 @@
-import { getSession } from "./auth";
-
 export type UserProfile = {
   userid: number;
   name: string | null;
   location: string | null;
 };
 
-export async function getCurrentUser(
-  signal?: AbortSignal
-): Promise<UserProfile | null> {
-  const session = await getSession();
-  // A guest has no current profile.
-  if (!session?.access_token) {
-    return null;
-  }
-
-  const response = await fetch("/api/user/me", {
+async function userRequest(
+  accessToken: string,
+  path: string,
+  options: RequestInit = {},
+  signal?: AbortSignal,
+) {
+  const response = await fetch(path, {
+    ...options,
     headers: {
-      Authorization: `Bearer ${session.access_token}`,
+      Authorization: `Bearer ${accessToken}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers,
     },
     signal,
   });
-
+  const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error("Could not load your profile.");
+    const detail = data?.detail;
+    const message = typeof detail === "string"
+      ? detail
+      : Array.isArray(detail)
+        ? detail.map((item) => item.msg).join("; ")
+        : "Could not update your account profile.";
+    throw new Error(message);
   }
+  return data;
+}
 
-  return response.json();
+export async function getCurrentUser(
+  accessToken: string,
+  signal?: AbortSignal
+): Promise<UserProfile> {
+  return userRequest(accessToken, "/api/user/me", {}, signal);
+}
+
+export async function updateCurrentUser(
+  accessToken: string,
+  changes: Pick<UserProfile, "name" | "location">,
+): Promise<UserProfile> {
+  return userRequest(accessToken, "/api/user/me", {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
+}
+
+export async function deleteCurrentUser(accessToken: string): Promise<void> {
+  await userRequest(accessToken, "/api/user/me", { method: "DELETE" });
 }

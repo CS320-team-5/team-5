@@ -37,8 +37,9 @@ def update_store(
         exclude_unset=True,
     )
 
+    nullable_fields = {"latitude", "longitude"}
     for field, value in changes.items():
-        if value is None:
+        if value is None and field not in nullable_fields:
             raise HTTPException(422, f"{field} cannot be null")
 
     if not changes:

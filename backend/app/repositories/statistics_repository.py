@@ -1,71 +1,71 @@
-from fastapi import HTTPException
-from httpx import RequestError
-from postgrest.exceptions import APIError
-from supabase import Client as sb
-#todo: Implement repository methods for statistics-related queries
+from datetime import datetime
+
+from supabase import Client
 
 
+def get_users_table(db: Client, user_id: int | None = None):
+    query = db.table("users").select("*")
+    if user_id is not None:
+        query = query.eq("userid", user_id)
+    return query.execute()
 
-#user related statistics methods
-def get_users_table(user_id: int | None = None):
-    # Implement the logic to fetch all users' statistics from the database
-    
-    if(user_id is not None):
 
-        return sb.table("users").select("*").eq("userid", user_id).execute()
-    
-    return sb.table("users").select("*").execute()
+def get_carts_table(
+    db: Client,
+    cart_id: int | None = None,
+    store_id: int | None = None,
+    status: str | None = None,
+    deadline_after: datetime | str | None = None,
+):
+    query = db.table("cart").select("*")
+    if cart_id is not None:
+        query = query.eq("cartid", cart_id)
+    if store_id is not None:
+        query = query.eq("storeid", store_id)
+    if status is not None:
+        query = query.eq("status", status)
+    if deadline_after is not None:
+        query = query.gt("deadline", deadline_after)
+    return query.execute()
 
-#cart related statistics methods
-def get_carts_table(cart_id: int | None = None):
-    # Implement the logic to fetch all carts' statistics from the database
-    if(cart_id is not None):
 
-        return sb.table("cart").select("*").eq("cartid", cart_id).execute()
-    
-    return sb.table("cart").select("*").execute()
+def get_stores_table(
+    db: Client,
+    store_id: int | None = None,
+    enterprise_name: str | None = None,
+):
+    query = db.table("store").select("*")
+    if store_id is not None:
+        query = query.eq("storeid", store_id)
+    if enterprise_name is not None:
+        query = query.eq("enterprisename", enterprise_name)
+    return query.execute()
 
-#store related statistics methods
-def get_stores_table(store_id: int | None = None, enterprise_name: str | None = None):
-    # Implement the logic to fetch store statistics from the database
-    if(store_id is not None):
 
-        return sb.table("store").select("*").eq("storeid", store_id).execute()
-    
-    if(enterprise_name is not None):
+def get_cart_participants_table(
+    db: Client,
+    cart_id: int | None = None,
+    user_id: int | None = None,
+    status: str | None = None,
+):
+    query = db.table("cartparticipant").select("*")
+    if cart_id is not None:
+        query = query.eq("cartid", cart_id)
+    if user_id is not None:
+        query = query.eq("userid", user_id)
+    if status is not None:
+        query = query.eq("status", status)
+    return query.execute()
 
-        return sb.table("store").select("*").eq("enterprisename", enterprise_name).execute()
-    
-    return sb.table("store").select("*").execute()
 
-def get_cart_participants_table(cart_id: int | None = None, user_id: int | None = None):
-    # Implement the logic to fetch cart participant statistics from the database
-    if(cart_id is not None and user_id is not None):
-
-        return sb.table("cartparticipant").select("*").eq("cartid", cart_id).eq("userid", user_id).execute()
-    
-    if(cart_id is not None):
-
-        return sb.table("cartparticipant").select("*").eq("cartid", cart_id).execute()
-    
-    if(user_id is not None):
-
-        return sb.table("cartparticipant").select("*").eq("userid", user_id).execute()
-    
-    return sb.table("cartparticipant").select("*").execute()
-
-def get_review_table(review_id: int | None = None, target_user_id: int | None = None):
-    # Implement the logic to fetch review statistics from the database
-    if(review_id is not None and target_user_id is not None):
-
-        return sb.table("review").select("*").eq("id", review_id).eq("targetuserid", target_user_id).execute()
-    
-    if(review_id is not None):
-
-        return sb.table("review").select("*").eq("id", review_id).execute()
-    
-    if(target_user_id is not None):
-
-        return sb.table("review").select("*").eq("targetuserid", target_user_id).execute()
-    
-    return sb.table("review").select("*").execute()
+def get_review_table(
+    db: Client,
+    review_id: int | None = None,
+    target_user_id: int | None = None,
+):
+    query = db.table("review").select("*")
+    if review_id is not None:
+        query = query.eq("reviewid", review_id)
+    if target_user_id is not None:
+        query = query.eq("targetuserid", target_user_id)
+    return query.execute()

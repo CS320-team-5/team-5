@@ -7,7 +7,15 @@ import "../../styles/theme.css";
 import "../../styles/dashboard.css";
 import { ShoppingCartPlus } from "lucide-react";
 
-export function DashboardContent({ cartList, filterList }: { cartList: CartDetails[], filterList: string[], }) {
+export function DashboardContent({
+  cartList,
+  filterList,
+  onJoined,
+}: {
+  cartList: CartDetails[];
+  filterList: string[];
+  onJoined: (cartId: React.Key, amount: number) => void;
+}) {
   return (
     <div className="theme dashboard-page">
       <Banner />
@@ -36,7 +44,7 @@ export function DashboardContent({ cartList, filterList }: { cartList: CartDetai
         </div>
         <br />
         <div id="cart-list">
-          <CartList cartList={cartList} />
+          <CartList cartList={cartList} onJoined={onJoined} />
         </div>
       </main>
     </div>

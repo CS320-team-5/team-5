@@ -106,7 +106,7 @@ def update_contribution(
             502,
             "Contribution update returned no participant",
         )
-    return CartParticipant(**row)
+    return CartParticipantWithPayment(**row)
 
 
 def confirm_payment(cart_id: int, session: AuthSession) -> CartParticipantWithPayment:

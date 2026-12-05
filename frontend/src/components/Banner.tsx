@@ -5,55 +5,67 @@ import AppHomeLink from "./AppHomeLink";
 
 import { useEffect, useState } from "react";
 import { getCurrentUser, type UserProfile } from "../services/user";
-import { supabase } from "../lib/supabase";
+import { useAuth } from "../auth/AuthContext";
 /**
  * Banner appearing on the Active Carts, Cart Creation, Messaging, and Settings pages
  */
 function Banner() {
+  const { session, status: authStatus } = useAuth();
+  const accessToken = session?.access_token;
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileStatus, setProfileStatus] = useState<
     "loading" | "ready" | "error"
   >("loading");
   useEffect(() => {
     let active = true;
-    let controller: AbortController | undefined;
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController();
+    if (authStatus === "loading") {
+      setProfileStatus("loading");
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+    if (authStatus === "error") {
+      setProfile(null);
+      setProfileStatus("error");
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+    if (!accessToken) {
+      setProfile(null);
+      setProfileStatus("ready");
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    }
+
     async function loadProfile() {
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
       setProfile(null);
       setProfileStatus("loading");
       try {
-        const user = await getCurrentUser(request.signal);
-        if (active && !request.signal.aborted) {
+        const user = await getCurrentUser(accessToken, controller.signal);
+        if (active && !controller.signal.aborted) {
           setProfile(user);
           setProfileStatus("ready");
         }
       } catch {
-        if (active && !request.signal.aborted) {
+        if (active && !controller.signal.aborted) {
           setProfileStatus("error");
         }
       }
     }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
-      controller?.abort();
-      clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => {
-        if (active) void loadProfile();
-      }, 0);
-    });
-
     void loadProfile();
 
     return () => {
       active = false;
-      clearTimeout(refreshTimer);
-      controller?.abort();
-      subscription.unsubscribe();
+      controller.abort();
     };
-  }, []);
+  }, [accessToken, authStatus]);
 
   const displayName = profile?.name?.trim() || "Your Account";
   const nameParts = displayName.split(/\s+/);

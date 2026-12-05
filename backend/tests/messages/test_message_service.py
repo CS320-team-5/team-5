@@ -17,6 +17,7 @@ def test_owner_can_send(monkeypatch, user_session):
     monkeypatch.setattr(service.repository, "find_cart", lambda db, cid: {
         "owneruserid": 7, "status": "Active", "deadline": "2099-12-01T00:00:00+00:00"
     })
+    monkeypatch.setattr(service.repository, "find_active_participant", lambda db, cid, uid: True)
     create = MagicMock(return_value=ROW)
     monkeypatch.setattr(service.repository, "create_message", create)
     result = service.create_cart_message(user_session, 3, MessageCreate(messagetext="Hello"))
@@ -57,6 +58,7 @@ def test_cannot_edit_other_user_message(monkeypatch, user_session):
 def test_own_edit_updates_only_message_text(monkeypatch, user_session):
     monkeypatch.setattr(service.repository, "find_message", lambda db, mid: ROW)
     monkeypatch.setattr(service.repository, "find_cart", lambda db, cid: {"owneruserid": 7})
+    monkeypatch.setattr(service.repository, "find_active_participant", lambda db, cid, uid: True)
     update = MagicMock(return_value={**ROW, "messagetext": "Changed"})
     monkeypatch.setattr(service.repository, "update_message", update)
     assert service.update_message(user_session, 11, MessageUpdate(messagetext="Changed")).messagetext == "Changed"
@@ -66,6 +68,7 @@ def test_own_edit_updates_only_message_text(monkeypatch, user_session):
 def test_own_delete(monkeypatch, user_session):
     monkeypatch.setattr(service.repository, "find_message", lambda db, mid: ROW)
     monkeypatch.setattr(service.repository, "find_cart", lambda db, cid: {"owneruserid": 7})
+    monkeypatch.setattr(service.repository, "find_active_participant", lambda db, cid, uid: True)
     delete = MagicMock(return_value=True)
     monkeypatch.setattr(service.repository, "delete_message", delete)
     service.delete_message(user_session, 11)

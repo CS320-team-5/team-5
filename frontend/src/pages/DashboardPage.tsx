@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { DashboardContent } from '../components/dashboard/DashboardContent';
-import { sampleCarts, sampleFilters } from '../data/dashboard';
+import { sampleFilters } from '../data/dashboard';
 import { type CartDetails } from '../types/cart';
 import { getActiveCart, toCard } from '../services/cart';
 
@@ -44,7 +44,15 @@ function DashboardPage() {
       {!isLoading && !loadError && results.length === 0 && (
         <p role="status">No active carts right now.</p>
       )}
-      <DashboardContent cartList={results} filterList={sampleFilters} />
+      <DashboardContent
+        cartList={results}
+        filterList={sampleFilters}
+        onJoined={(cartId, amount) => {
+          setCartList((current) => current.map((cart) =>
+            cart.id === cartId ? { ...cart, curr: cart.curr + amount } : cart
+          ));
+        }}
+      />
     </>
   );
 }

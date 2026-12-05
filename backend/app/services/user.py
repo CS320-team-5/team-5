@@ -5,7 +5,7 @@ from httpx import RequestError
 from postgrest.exceptions import APIError
 from supabase import Client
 
-from ..models.user import UserPublic, UserUpdate
+from ..models.user import UserProfile, UserPublic, UserUpdate
 from ..repositories import user as user_repository
 
 
@@ -42,8 +42,8 @@ def _raise_database_error(error: APIError | RequestError) -> NoReturn:
     ) from error
 
 
-def get_user(db: Client, user_id: int) -> UserPublic:
-    """Read a public profile, returning 404 if it does not exist."""
+def get_user(db: Client, user_id: int) -> UserProfile:
+    """Read the authenticated user's own profile, including private location."""
 
     try:
         row = user_repository.get_user(db, user_id)
@@ -53,18 +53,18 @@ def get_user(db: Client, user_id: int) -> UserPublic:
     if row is None:
         raise HTTPException(status_code=404, detail="User not found")
     if row.get("deleted_at") is not None:
-        return UserPublic(
+        return UserProfile(
             userid=row["userid"],
             name="Deleted User",
             location=None,
     )
-    return UserPublic.model_validate(row)
+    return UserProfile.model_validate(row)
 
 def update_user(
     db: Client,
     user_id: int,
     body: UserUpdate,
-) -> UserPublic:
+) -> UserProfile:
     """Update permitted fields for the user ID supplied by the router."""
 
     changes = body.model_dump(exclude_unset=True)
@@ -80,7 +80,7 @@ def update_user(
     if row is None:
         raise HTTPException(status_code=404, detail="User not found")
 
-    return UserPublic.model_validate(row)
+    return UserProfile.model_validate(row)
 
 def get_public_user(db: Client, user_id: int) -> UserPublic:
     try:

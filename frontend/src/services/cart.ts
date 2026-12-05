@@ -8,13 +8,17 @@ export type CreateCartInput = {
   minimumamount: string;
   owneramount: string;
   notes: string | null;
+  pickup_latitude?: string | null;
+  pickup_longitude?: string | null;
 };
 
 export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
   cartid: number;
   owneruserid: number;
-  status: "Active" | "Inactive";
+  status: "Active" | "Closed" | "Completed" | "Canceled";
   currentamount: string;
+  pickup_latitude?: string | null;
+  pickup_longitude?: string | null;
 };
 
 export async function createCart(
@@ -41,6 +45,34 @@ export async function createCart(
         : Array.isArray(detail)
           ? detail.map((error) => error.msg).join("; ")
           : "Could not create the cart.";
+    throw new Error(message);
+  }
+  return data;
+}
+
+export async function joinCart(cartId: number, amountcontributed: string) {
+  const session = await getSession();
+  if (!session?.access_token) {
+    throw new Error("Please log in before joining a cart.");
+  }
+
+  const response = await fetch(`/api/cart/${cartId}/participants`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({ amountcontributed }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = data?.detail;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((error) => error.msg).join("; ")
+          : "Could not join the cart.";
     throw new Error(message);
   }
   return data;

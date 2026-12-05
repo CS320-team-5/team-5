@@ -14,7 +14,8 @@ def db():
 
 @pytest.fixture
 def saved_review():
-    return {"reviewid": 7, "targetuserid": 1, "authoruserid": 2, "rating": 5, "commentbody": "Great!"}
+    return {"reviewid": 7, "targetuserid": 1, "authoruserid": 2, "rating": 5,
+            "commentbody": "Great!", "timeStamp": "2026-12-05T12:00:00Z"}
 
 
 def test_create_review(db, saved_review, monkeypatch):

@@ -186,6 +186,43 @@
 .dashboard-page .join-button:hover {
   background-color: #1f4732;
 }
+.dashboard-page .join-button:disabled {
+  background-color: #64756d;
+  cursor: default;
+}
+.dashboard-page .join-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 45%);
+}
+.dashboard-page .join-dialog {
+  width: min(100%, 420px);
+  padding: 24px;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 20%);
+}
+.dashboard-page .join-dialog form,
+.dashboard-page .join-dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dashboard-page .join-dialog input {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #9aa9a1;
+  border-radius: 6px;
+  font: inherit;
+}
+.dashboard-page .join-dialog-actions {
+  flex-direction: row;
+  justify-content: flex-end;
+}
 
 @media (max-width: 850px) {
   .dashboard-page #banner {

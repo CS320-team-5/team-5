@@ -10,7 +10,7 @@ class StatisticsUserResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     user_id: int = Field(gt=0)
-    total_spending: float = Field(ge=0)
+    total_contributions: float = Field(ge=0)
     average_contribution: float | None = None
     average_rating: float | None = None
 
@@ -36,7 +36,7 @@ class StatisticsStoreResponse(BaseModel):
 
     store_id: int = Field(gt=0)
     total_open_carts: int = Field(ge=0)
-    total_spending: float = Field(ge=0)
+    total_contributions: float = Field(ge=0)
 
 
 # ==========================================

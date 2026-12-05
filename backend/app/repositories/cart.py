@@ -42,7 +42,9 @@ def insert_cart(db: Client, values: dict):
     return execute_query(
         db.rpc("create_cart_with_owner",{"p_storeid": values["storeid"], "p_location": values.get("location"),
                 "p_deadline": values["deadline"], "p_minimumamount": values["minimumamount"], "p_notes": values.get("notes"),
-                 "p_owner_amount": values.get("owneramount", "0.00"),},)
+                "p_owner_amount": values["owneramount"],
+                "p_pickup_latitude": values.get("pickup_latitude"),
+                "p_pickup_longitude": values.get("pickup_longitude"),},)
     )
 
 def get_cart_history(db: Client, user_id: int, now: str):
@@ -87,25 +89,33 @@ def update_cart(
     user_id: int,
     changes: dict,
 ):
+    params = {
+        "p_cartid": cart_id,
+        "p_storeid": changes.get("storeid"),
+        "p_location": changes.get("location"),
+        "p_deadline": changes.get("deadline"),
+        "p_minimumamount": changes.get("minimumamount"),
+        "p_notes": changes.get("notes"),
+        "p_status": changes.get("status"),
+        "p_change_storeid": "storeid" in changes,
+        "p_change_location": "location" in changes,
+        "p_change_deadline": "deadline" in changes,
+        "p_change_minimumamount": "minimumamount" in changes,
+        "p_change_notes": "notes" in changes,
+        "p_pickup_latitude": changes.get("pickup_latitude"),
+        "p_pickup_longitude": changes.get("pickup_longitude"),
+        "p_change_pickup_latitude": "pickup_latitude" in changes,
+        "p_change_pickup_longitude": "pickup_longitude" in changes,
+    }
     return execute_query(
-        db.table("cart")
-        .update(changes)
-        .eq("cartid", cart_id)
-        .eq("owneruserid", user_id)
-        .select("*")
+        db.rpc("update_cart_with_rules", params)
     )
 
 def delete_cart(
     db: Client,
-    cart: Cart,
-    user_id: int,
-    now: str,
-):
-    return execute_query(
-        db.table("cart")
-        .delete()
-        .eq("cartid", cart.cartid)
-        .eq("owneruserid", user_id)
-        .eq("deadline", cart.deadline.isoformat())
-        .gt("deadline", now)
-    )
+    cart_id: int,
+) -> bool:
+    data = db.rpc("delete_or_cancel_cart", {"p_cartid": cart_id}).execute().data
+    if isinstance(data, bool):
+        return data
+    return bool(data and data[0] is True)

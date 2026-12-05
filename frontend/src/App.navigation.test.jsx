@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App.jsx'
+import { AuthProvider } from './auth/AuthContext.jsx'
 import { supabase } from './lib/supabase'
 
 vi.mock('./lib/supabase', () => ({
@@ -39,7 +40,9 @@ function renderApp(path = '/') {
   window.history.replaceState(null, '', path)
   return render(
     <BrowserRouter>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </BrowserRouter>
   )
 }
@@ -71,7 +74,6 @@ test.each(['/settings', '/messages'])('signed-in logo on %s opens the dashboard'
 
 test('logo waits for the session on first click', async () => {
   setSession(session)
-  supabase.auth.onAuthStateChange.mockReturnValueOnce(subscription)
   renderApp('/settings')
 
   await userEvent.click(screen.getByLabelText('Co-Cart home'))
@@ -92,19 +94,45 @@ test('back button goes to the previous page', async () => {
 
 test.each([
   ['/dashboard', 'Active Community Carts'],
-  ['/messages', 'Select a cart conversation'],
+  ['/messages', 'Log In'],
+  ['/create', 'Log In'],
+  ['/settings', 'Log In'],
   ['/signup', 'Create Account'],
 ])('loading %s directly shows the right page', (url, expected) => {
   renderApp(url)
   expect(screen.getByRole('heading', { name: expected })).toBeTruthy()
 })
 
+test('email callback sends a confirmed session to its saved internal route', async () => {
+  setSession(session)
+  renderApp('/auth/callback?returnTo=%2Fdashboard')
+  expect(await screen.findByText('Active Community Carts')).toBeTruthy()
+  expect(window.location.pathname).toBe('/dashboard')
+})
+
+test('email callback shows a recovery path for an expired link', () => {
+  renderApp('/auth/callback?error=access_denied&returnTo=%2Fmessages')
+  expect(screen.getByRole('alert').textContent).toContain('expired or already been used')
+  expect(screen.getByRole('link', { name: 'Return to Sign Up' })).toBeTruthy()
+})
+
+test('email callback reads Supabase errors from the URL fragment', () => {
+  renderApp('/auth/callback?returnTo=%2Fmessages#access_token=&error_code=otp_expired')
+  expect(screen.getByRole('alert').textContent).toContain('expired or already been used')
+})
+
+test('signed-in users can open protected pages directly', () => {
+  setSession(session)
+  renderApp('/create')
+  expect(screen.getByRole('button', { name: 'Create Cart' })).toBeTruthy()
+})
+
 test('dashboard messages link opens cart conversation selection', async () => {
   const user = userEvent.setup()
   renderApp('/dashboard')
   await user.click(screen.getByRole('link', { name: 'My Carts' }))
-  expect(window.location.pathname).toBe('/messages')
-  expect(screen.getByRole('heading', { name: 'Select a cart conversation' })).toBeTruthy()
+  expect(window.location.pathname).toBe('/login')
+  expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy()
 })
 
 test('a cart participant can confirm their own payment', async () => {
@@ -116,7 +144,7 @@ test('a cart participant can confirm their own payment', async () => {
   const responses = {
     '/api/user/me': { userid: 2, name: 'Riley' },
     '/api/user/1': { userid: 1, name: 'Alex' },
-    '/api/message/carts': [{ cartid: 3, owneruserid: 1, currentamount: '35.50', minimumamount: '50.00' }],
+    '/api/message/carts': [{ cartid: 3, owneruserid: 1, status: 'Active', deadline: '2099-12-31T23:59:00Z', currentamount: '35.50', minimumamount: '50.00' }],
     '/api/message/cart/3': [],
     '/api/cart/3/participants': [
       { ...contribution, userid: 1, amountcontributed: '20.00' },

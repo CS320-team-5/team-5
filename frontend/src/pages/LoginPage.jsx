@@ -1,13 +1,15 @@
 import '../styles/signup.css';
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { signIn } from "../services/auth";
+import { Link, useLocation, useNavigate } from "react-router";
+import { authErrorMessage, signIn } from "../services/auth";
+import { safeReturnTo } from "../auth/redirects";
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,11 +31,9 @@ export default function LoginPage() {
         throw new Error("Login did not create a session. Please try again.");
       }
 
-      navigate("/create");
+      navigate(safeReturnTo(location.state?.from), { replace: true });
     } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Could not log in."
-      );
+      setError(authErrorMessage(error, 'login'));
     } finally {
       setIsSubmitting(false);
     }
@@ -80,6 +80,7 @@ export default function LoginPage() {
                 type="email"
                 placeholder="you@example.com"
                 autoComplete="username"
+                maxLength={255}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
@@ -99,7 +100,7 @@ export default function LoginPage() {
                 required
               />
             </div>
-            {error && <p role="alert">{error}</p>}
+            {error && <p className="auth-error" role="alert">{error}</p>}
             <button
               className="create-account-button"
               type="submit"
@@ -113,7 +114,7 @@ export default function LoginPage() {
           <p className="login-link">
             Don't have an account?
             {" "}
-            <Link to="/signup"><span>Sign Up</span></Link>
+            <Link to="/signup" state={{ from: location.state?.from }}><span>Sign Up</span></Link>
           </p>
         </div>
       </div>

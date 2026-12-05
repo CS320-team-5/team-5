@@ -9,7 +9,6 @@ from supabase import Client
 from ..models.cart import CartStatus
 from ..models.cart import CartUpdate
 from ..repositories.cart import has_other_participants
-from ..repositories.cart import has_other_participant_records
 from httpx import RequestError
 from postgrest.exceptions import APIError
 
@@ -30,6 +29,12 @@ def _raise_database_error(error: APIError | RequestError):
             409,
             "A record with this unique value already exists",
         ) from error
+
+    if code == "P0002":
+        raise HTTPException(404, "Cart not found") from error
+
+    if code == "P0001":
+        raise HTTPException(409, "The action conflicts with the cart state") from error
 
     if code in {"42501", "PGRST301", "PGRST302"}:
         raise HTTPException(
@@ -134,7 +139,7 @@ def update_cart(
         exclude_unset=True,
     )
 
-    for field in ("status", "minimumamount", "deadline"):
+    for field in ("status", "minimumamount", "deadline", "storeid"):
         if field in changes and changes[field] is None:
             raise HTTPException(
                 422,
@@ -144,22 +149,40 @@ def update_cart(
     if not changes:
         return cart
     
-    #save the current time in UTC to compare with the cart deadline
-
     now = datetime.now(timezone.utc)
 
-    # Past carts remain read-only for history.
-    if cart.deadline <= now:
-        raise HTTPException(
-            409,
-            "Past carts cannot be edited",
-        )
+    if cart.status in {"Completed", "Canceled"}:
+        raise HTTPException(409, "Final carts cannot be changed")
+
+    requested_status = changes.get("status")
+    if requested_status is not None:
+        if len(changes) > 1:
+            raise HTTPException(422, "Lifecycle changes must be requested separately")
+        allowed = {
+            "Active": {"Closed", "Canceled", "Completed"},
+            "Closed": {"Canceled", "Completed"},
+        }
+        if requested_status not in allowed.get(cart.status, set()):
+            raise HTTPException(409, "Invalid cart status transition")
+        if requested_status == "Completed" and cart.status == "Active" and cart.deadline > now:
+            raise HTTPException(409, "Close the cart before marking it completed")
+
+        try:
+            rows = cart_repository.update_cart(
+                db=session.db, cart_id=cart_id, user_id=session.user_id,
+                changes=changes,
+            )
+        except (APIError, RequestError) as error:
+            _raise_database_error(error)
+        if not rows:
+            raise HTTPException(409, "Cart changed or transition was not permitted")
+        return Cart(**rows[0])
+
+    if cart.status != "Active" or cart.deadline <= now:
+        raise HTTPException(409, "Only open carts can be edited")
 
     if "deadline" in changes and body.deadline <= now:
-        raise HTTPException(
-            422,
-            "The new deadline must be in the future",
-        )
+        raise HTTPException(422, "The new deadline must be in the future")
 
     try:
         others_joined = has_other_participants(session.db, cart)
@@ -168,30 +191,12 @@ def update_cart(
 
     # These restrictions apply only when another active user joined.
     if others_joined:
-        if (
-            "deadline" in changes
-            and body.deadline < cart.deadline
+        for field in (
+            "storeid", "location", "pickup_latitude", "pickup_longitude",
+            "minimumamount",
         ):
-            raise HTTPException(
-                409,
-                "Cannot shorten the deadline after someone joins",
-            )
-
-        if changes.get("status") == "Inactive":
-            raise HTTPException(
-                409,
-                "Cannot close early after someone joins",
-            )
-
-        for field in ("location", "minimumamount"):
-            if (
-                field in changes
-                and getattr(body, field) != getattr(cart, field)
-            ):
-                raise HTTPException(
-                    409,
-                    f"Cannot change {field} after someone joins",
-                )
+            if field in changes and getattr(body, field) != getattr(cart, field):
+                raise HTTPException(409, f"Cannot change {field} after someone joins")
              
     try:
         rows = cart_repository.update_cart(
@@ -226,26 +231,14 @@ def delete_cart(
         )
 
     try:
-        others_joined = has_other_participant_records(session.db, cart)
-    except (APIError, RequestError) as error:
-        _raise_database_error(error)
-
-    if others_joined:
-           raise HTTPException(
-            409,
-            "Cannot delete a cart that another user has joined",
-        )
-    try:
-        rows = cart_repository.delete_cart(
+        deleted_or_canceled = cart_repository.delete_cart(
             db=session.db,
-            cart=cart,
-            user_id=session.user_id,
-            now=datetime.now(timezone.utc).isoformat(),
+            cart_id=cart_id,
         )
     except (APIError, RequestError) as error:
         _raise_database_error(error)
         
-    if not rows:
+    if not deleted_or_canceled:
         raise HTTPException(
             409,
             "Cart changed, expired, or deletion was not permitted",

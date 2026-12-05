@@ -2,97 +2,136 @@ import "../styles/settings.css";
 import "../styles/dashboard.css";
 import Banner from "../components/Banner"
 import { useEffect, useState } from "react";
-import { supabase } from "../lib/supabase";
-
-type UserRecord = {
-  userid: number;
-  name: string;
-  email: string;
-  location: string;
-  authid: string;
-};
+import { useNavigate } from "react-router";
+import { useAuth } from "../auth/AuthContext";
+import { authErrorMessage, requestEmailChange, signOut } from "../services/auth";
+import {
+  deleteCurrentUser,
+  getCurrentUser,
+  updateCurrentUser,
+  type UserProfile,
+} from "../services/user";
 
 export default function SettingsPage() {
-  const [user, setUser] = useState<UserRecord | null>(null);
+  const { session, status: authStatus } = useAuth();
+  const accessToken = session?.access_token;
+  const currentEmail = session?.user?.email ?? "";
+  const navigate = useNavigate();
+  const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-
+  const [loadError, setLoadError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [profileMessage, setProfileMessage] = useState("");
+  const [email, setEmail] = useState(currentEmail);
+  const [emailSaving, setEmailSaving] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [accountError, setAccountError] = useState("");
 
   useEffect(() => {
-    const loadUser = async () => {
-      try {
-        const {
-          data: { user: authUser },
-        } = await supabase.auth.getUser();
+    if (authStatus === "loading") return;
+    if (!accessToken) {
+      setLoadError("Please sign in to load your profile.");
+      setLoading(false);
+      return;
+    }
 
-        if (!authUser) {
-          setLoading(false);
-          return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError("");
+    getCurrentUser(accessToken, controller.signal)
+      .then((profile) => {
+        if (controller.signal.aborted) return;
+        setUser(profile);
+        setName(profile.name ?? "");
+        setLocation(profile.location ?? "");
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : "Could not load your profile.");
         }
-
-        const { data, error } = await supabase
-          .from("users")
-          .select("*")
-          .eq("authid", authUser.id)
-          .single();
-
-        if (error) {
-          throw error;
-        }
-
-        setUser(data);
-
-        setName(data.name ?? "");
-        setEmail(data.email ?? "");
-        setLocation(data.location ?? "");
-
-      } catch (err) {
-        console.error("Failed to load user:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadUser();
-  }, []);
-
-  const saveChanges = async () => {
-    if (!user) return;
-
-    try {
-      setSaving(true);
-
-      const { error } = await supabase
-        .from("users")
-        .update({
-          name,
-          email,
-          location,
-        })
-        .eq("userid", user.userid);
-
-      if (error) {
-        throw error;
-      }
-
-      setUser({
-        ...user,
-        name,
-        email,
-        location,
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
 
-      alert("Changes saved!");
-    } catch (err) {
-      console.error(err);
-      alert("Failed to save changes.");
+    return () => controller.abort();
+  }, [accessToken, authStatus, retryCount]);
+
+  useEffect(() => setEmail(currentEmail), [currentEmail]);
+
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || savingProfile) return;
+    setProfileError("");
+    setProfileMessage("");
+    try {
+      setSavingProfile(true);
+      const profile = await updateCurrentUser(accessToken, {
+        name: name.trim(),
+        location: location.trim() || null,
+      });
+      setUser(profile);
+      setName(profile.name ?? "");
+      setLocation(profile.location ?? "");
+      setProfileMessage("Profile changes saved.");
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Could not save your profile.");
     } finally {
-      setSaving(false);
+      setSavingProfile(false);
     }
-  };
+  }
+
+  async function changeEmail() {
+    if (!email.trim() || email.trim() === currentEmail || emailSaving) return;
+    setEmailError("");
+    setEmailMessage("");
+    try {
+      setEmailSaving(true);
+      await requestEmailChange(email.trim(), new URL("/auth/callback?returnTo=%2Fsettings", window.location.origin).toString());
+      setEmailMessage("Check your email to confirm the change. Your sign-in email stays the same until confirmation.");
+    } catch (error) {
+      setEmailError(error instanceof Error ? error.message : authErrorMessage(error, "email"));
+    } finally {
+      setEmailSaving(false);
+    }
+  }
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setAccountError("");
+    try {
+      setSigningOut(true);
+      await signOut();
+      navigate("/", { replace: true });
+    } catch {
+      setAccountError("Could not sign out. Please try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (!accessToken || deletingAccount) return;
+    if (!window.confirm("Delete your account? This will sign you out and remove your login.")) return;
+    setAccountError("");
+    try {
+      setDeletingAccount(true);
+      await deleteCurrentUser(accessToken);
+      await signOut();
+      navigate("/", { replace: true });
+    } catch {
+      setAccountError("Could not delete your account. Please try again.");
+    } finally {
+      setDeletingAccount(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -100,6 +139,18 @@ export default function SettingsPage() {
         <Banner />
         <div className="settings-page">
           <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="dashboard-page">
+        <Banner />
+        <div className="settings-page">
+          <p role="alert">{loadError}</p>
+          <button type="button" onClick={() => setRetryCount((count) => count + 1)}>Try again</button>
         </div>
       </div>
     );
@@ -123,7 +174,7 @@ export default function SettingsPage() {
     <div className="settings-page">
       <div className="settings-header">
         <div>
-          <p className="verified-label">✓ VERIFIED PROFILE</p>
+          <p className="verified-label">ACCOUNT PROFILE</p>
           <h1>Account & Settings</h1>
           <p className="settings-subtitle">
             Manage your neighborhood identity, settlement handles, and cart
@@ -158,62 +209,78 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <div className="form-group">
-              <label>Full Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-
-            <div className="two-column">
+            <form id="profile-form" onSubmit={saveProfile}>
               <div className="form-group">
-                <label>Email Address</label>
+                <label htmlFor="profile-name">Full Name</label>
                 <input
+                  id="profile-name"
+                  type="text"
+                  maxLength={100}
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="profile-location">Private Location</label>
+                <input
+                  id="profile-location"
+                  type="text"
+                  maxLength={100}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+                <small>Only you can view this location.</small>
+              </div>
+              {profileError && <p className="auth-error" role="alert">{profileError}</p>}
+              {profileMessage && <p role="status">{profileMessage}</p>}
+            </form>
+
+            <form onSubmit={(event) => { event.preventDefault(); void changeEmail(); }}>
+              <div className="form-group">
+                <label htmlFor="sign-in-email">Sign-in Email</label>
+                <input
+                  id="sign-in-email"
                   type="email"
+                  autoComplete="email"
+                  maxLength={255}
+                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
+                <small>Your sign-in email changes only after you confirm the email sent by Supabase.</small>
+                {emailError && <p className="auth-error" role="alert">{emailError}</p>}
+                {emailMessage && <p role="status">{emailMessage}</p>}
+                <button
+                  type="submit"
+                  className="save-button"
+                  disabled={emailSaving || !email.trim() || email.trim() === currentEmail}
+                >
+                  {emailSaving ? "Requesting change…" : "Change Sign-in Email"}
+                </button>
               </div>
-
-              <div className="form-group">
-                <label>Mobile Phone</label>
-                <input
-                  type="text"
-                  value="(555) 234-8901"
-                  readOnly
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label>Location</label>
-
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-            </div>
+            </form>
           </section>
 
           <section className="settings-card actions-card">
             <button
               className="save-button"
-              onClick={saveChanges}
-              disabled={saving}
+              type="submit"
+              form="profile-form"
+              disabled={savingProfile}
             >
-              {saving ? "Saving..." : "Save Changes"}
+              {savingProfile ? "Saving..." : "Save Profile"}
             </button>
 
+            {accountError && <p className="auth-error" role="alert">{accountError}</p>}
             <div className="bottom-actions">
-              <button className="text-button">
-                Sign Out
+              <button className="text-button" type="button" onClick={handleSignOut} disabled={signingOut || deletingAccount}>
+                {signingOut ? "Signing out…" : "Sign Out"}
               </button>
 
-              <button className="delete-button">
-                Delete Account
+              <button className="delete-button" type="button" onClick={handleDeleteAccount} disabled={deletingAccount || signingOut}>
+                {deletingAccount ? "Deleting…" : "Delete Account"}
               </button>
             </div>
           </section>

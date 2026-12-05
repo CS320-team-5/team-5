@@ -25,6 +25,11 @@
   color: #6b7280;
 }
 
+.settings-page .auth-error {
+  color: #b5260b;
+  margin: 8px 0;
+}
+
 .verified-label {
   color: #2f6f4e;
   font-weight: 600;

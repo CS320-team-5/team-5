@@ -15,4 +15,9 @@ class UserPublic(BaseModel):
 
     userid: int
     name: str | None = None
+
+
+class UserProfile(UserPublic):
+    """Authenticated user's own profile, including private location."""
+
     location: str | None = None

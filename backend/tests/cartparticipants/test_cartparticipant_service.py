@@ -80,12 +80,13 @@ def test_update_contribution_returns_participant(
     user_session, participant_row, mock_repository
 ):
     mock_repository.update_contribution.return_value = {
-        **participant_row, "amountcontributed": "20.00"
+        **participant_row, "amountcontributed": "20.00", "paymentconfirmed": False
     }
     body = ParticipantUpdate(amountcontributed="20.00")
     result = participant_service.update_contribution(1, body, user_session)
     assert result.userid == user_session.user_id
     assert result.amountcontributed == body.amountcontributed
+    assert result.paymentconfirmed is False
     mock_repository.update_contribution.assert_called_once_with(
         db=user_session.db, cart_id=1, amount=body.amountcontributed
     )

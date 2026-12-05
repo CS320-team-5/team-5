@@ -33,14 +33,13 @@ def test_public_profile_displays_deleted_user(client, fake_db, monkeypatch):
         client.app.dependency_overrides, get_supabase, lambda: fake_db
     )
     fake_db.rpc.return_value.execute.return_value.data = [
-        {"userid": 7, "name": "Deleted User", "location": None}
+        {"userid": 7, "name": "Deleted User", "location": "private"}
         ]
     response = client.get("/api/user/7")
     assert response.status_code == 200
     assert response.json() == {
         "userid": 7,
         "name": "Deleted User",
-        "location": None,
     }
     fake_db.rpc.assert_called_once_with(
     "get_public_user_profile", {"p_userid": 7}

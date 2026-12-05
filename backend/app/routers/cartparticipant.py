@@ -46,7 +46,7 @@ def join_cart(
 
 @router.patch(
     "/{cart_id}/participants/me",
-    response_model=CartParticipant,
+    response_model=CartParticipantWithPayment,
 )
 def update_contribution(
     body: ParticipantUpdate,

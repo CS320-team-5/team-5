@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import pytest
 from pydantic import ValidationError
 
@@ -5,7 +7,8 @@ from app.models.review import ReviewCreate, ReviewUpdate, ReviewResponse
 
 
 def valid_review():
-    return {"targetuserid": 1, "authoruserid": 2, "rating": 5, "commentbody": "Great!"}
+    return {"targetuserid": 1, "authoruserid": 2, "rating": 5,
+            "commentbody": "Great!", "timeStamp": datetime(2026, 12, 5, 12, tzinfo=timezone.utc)}
 
 
 def test_create_valid():
