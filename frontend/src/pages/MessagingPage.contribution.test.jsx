@@ -7,6 +7,7 @@ import MessagingPage from './MessagingPage'
 import * as api from '../services/message'
 
 vi.mock('../services/message', () => ({
+  confirmCartPayment: vi.fn(),
   getMyProfile: vi.fn(),
   getMyMessageCarts: vi.fn(),
   getCartMembers: vi.fn(),
@@ -242,4 +243,91 @@ test('does not overlap slow message polls and accepts the next completed refresh
   })
   expect(api.getCartMessages).toHaveBeenCalledTimes(2)
   expect(screen.getByText('Next poll result')).toBeTruthy()
+})
+
+test('a participant refresh started before a contribution save cannot overwrite its response', async () => {
+  const staleParticipant = { ...participant, paymentconfirmed: true }
+  let finishStaleRefresh
+  api.getCartMembers
+    .mockResolvedValueOnce([staleParticipant])
+    .mockReturnValueOnce(new Promise(resolve => { finishStaleRefresh = resolve }))
+  api.updateMyContribution.mockResolvedValue({
+    ...participant,
+    amountcontributed: '6.00',
+    paymentconfirmed: false,
+  })
+  api.getMyMessageCarts
+    .mockResolvedValueOnce([cart])
+    .mockResolvedValue([{ ...cart, currentamount: '6.00' }])
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  await act(async () => {
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    await Promise.resolve(); await Promise.resolve()
+  })
+  expect(screen.getByText('Paid')).toBeTruthy()
+
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+    await Promise.resolve(); await Promise.resolve()
+  })
+  expect(api.getCartMembers).toHaveBeenCalledTimes(2)
+
+  fireEvent.change(screen.getByLabelText('Your contribution'), { target: { value: '6.00' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save contribution' }))
+  await act(async () => {
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    await Promise.resolve(); await Promise.resolve()
+  })
+  expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
+  expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
+
+  await act(async () => finishStaleRefresh([staleParticipant]))
+  expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
+  expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
+  expect(screen.queryByText('Paid')).toBeNull()
+})
+
+test('a participant refresh started before payment confirmation cannot overwrite its response', async () => {
+  const unpaidParticipant = { ...participant, paymentconfirmed: false }
+  let finishStaleRefresh
+  api.getCartMembers
+    .mockResolvedValueOnce([unpaidParticipant])
+    .mockReturnValueOnce(new Promise(resolve => { finishStaleRefresh = resolve }))
+  api.confirmCartPayment.mockResolvedValue({
+    ...participant,
+    paymentconfirmed: true,
+  })
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  await act(async () => {
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+    await Promise.resolve(); await Promise.resolve()
+  })
+  expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
+
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+    await Promise.resolve(); await Promise.resolve()
+  })
+  expect(api.getCartMembers).toHaveBeenCalledTimes(2)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm Payment' }))
+  await act(async () => {
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+  })
+  expect(screen.getByText('Paid')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
+
+  await act(async () => finishStaleRefresh([unpaidParticipant]))
+  expect(screen.getByText('Paid')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
 })

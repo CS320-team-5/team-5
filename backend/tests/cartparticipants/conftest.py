@@ -10,4 +10,5 @@ def participant_row(user_session):
         "status": "Active",
         "amountcontributed": "10.50",
         "joindate": "2026-10-28",
+        "paymentconfirmed": False,
     }

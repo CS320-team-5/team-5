@@ -37,7 +37,7 @@ function MessagingPage() {
   const scrollAfterSend = useRef(false)
   const previousVisibleMessages = useRef({ cartId: null, ids: new Set() })
   const cartRequestId = useRef(0)
-  const lastConfirmation = useRef(null)
+  const participantMutationVersion = useRef({})
   const cart = carts.find(item => item.cartid === selectedId)
   const cartId = cart?.cartid
   const currentRoster = roster?.cartId === cartId ? roster : null
@@ -126,9 +126,11 @@ function MessagingPage() {
     async function refreshMembers() {
       if (readingMembers) return
       readingMembers = true
-      const latest = lastConfirmation.current
-      // A roster read can finish after a newer confirmation for this cart.
-      const isCurrent = () => active && (lastConfirmation.current === latest || lastConfirmation.current?.cartid !== cartId)
+      const versionAtStart = participantMutationVersion.current[cartId] ?? 0
+      // A roster read started before a contribution or payment update must not
+      // replace the newer participant record when it finishes afterward.
+      const isCurrent = () => active &&
+        (participantMutationVersion.current[cartId] ?? 0) === versionAtStart
       try {
         const members = await getCartMembers(cartId)
         if (isCurrent()) setRoster({ cartId, members })
@@ -189,6 +191,8 @@ function MessagingPage() {
     setContributionResults(previous => ({ ...previous, [targetCartId]: {} }))
     try {
       const saved = await updateMyContribution(targetCartId, amount)
+      participantMutationVersion.current[targetCartId] =
+        (participantMutationVersion.current[targetCartId] ?? 0) + 1
       setRoster(previous => previous?.cartId === targetCartId
         ? {
             ...previous,
@@ -230,7 +234,8 @@ function MessagingPage() {
       if (saved?.paymentconfirmed !== true || saved.userid !== ownContribution.userid || saved.cartid !== cartId) {
         throw new Error('Could not verify your payment confirmation')
       }
-      lastConfirmation.current = saved
+      participantMutationVersion.current[cartId] =
+        (participantMutationVersion.current[cartId] ?? 0) + 1
       setRoster(previous => previous?.cartId === cartId ? {
         ...previous, members: previous.members.map(member => member.userid === saved.userid ? saved : member),
       } : previous)
