@@ -1,9 +1,10 @@
 import '../styles/signup.css';
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useNavigate } from "react-router";
 import { ArrowRight, MapPin } from "lucide-react";
 import { useState } from 'react';
-import { supabase } from '../lib/supabase';
+import { authErrorMessage, resendSignupConfirmation, signUp } from '../services/auth';
+import { getAuthCallbackUrl, safeReturnTo } from '../auth/redirects';
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
 
@@ -16,8 +17,28 @@ export default function SignUpPage() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [confirmationSent, setConfirmationSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
+  const locationState = useLocation();
 
   const navigate = useNavigate();
+  const returnTo = safeReturnTo(locationState.state?.from);
+
+  async function handleResendConfirmation() {
+    if (resending) return;
+    setResending(true);
+    setResendMessage("");
+    setError("");
+    try {
+      await resendSignupConfirmation(email.trim(), getAuthCallbackUrl(returnTo));
+      setResendMessage("A new verification email was sent.");
+    } catch {
+      setError("Could not resend the verification email. Try again shortly.");
+    } finally {
+      setResending(false);
+    }
+  }
 
 
   const handleSignUp = async (e) => {
@@ -31,64 +52,24 @@ export default function SignUpPage() {
       setLoading(true);
       setError("");
 
-      const {
-        data,
-        error: authError,
-      } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            name,
-          },
-        },
-      });
-
-      if (authError) {
-        throw authError;
-      }
+      const data = await signUp(email.trim(), password, {
+        name: name.trim(),
+        location: location.trim() || null,
+      }, getAuthCallbackUrl(returnTo));
 
       if (!data.user) {
         throw new Error("User creation failed");
       }
 
-      const { error: updateError } = await supabase
-        .from("users")
-        .update({
-          location,
-        })
-        .eq("authid", data.user.id);
-
-      if (updateError) {
-        throw updateError;
+      if (data.session) {
+        navigate(returnTo, { replace: true });
+      } else {
+        setConfirmationSent(true);
       }
-
-      /*const { error: userError } =
-        await supabase
-          .from("users")
-          .insert({
-            name,
-            email,
-            location,
-            status: true,
-            authid: data.user.id,
-          });
-
-      if (userError) {
-        console.log("FULL USER ERROR:");
-        console.log(JSON.stringify(userError, null, 2));
-        throw userError;
-      }*/
-
-      navigate("/dashboard");
-
-      alert(
-        "Account created. Check your email for verification."
-      );
 
     } catch (err) {
       console.error(err);
-      setError(err.message);
+      setError(authErrorMessage(err, 'signup'));
     } finally {
       setLoading(false);
     }
@@ -110,9 +91,20 @@ export default function SignUpPage() {
       <div className="signup-content">
         <div className="signup-card">
 
-          <h2 className="signup-title">
-            Create Account
-          </h2>
+          {confirmationSent ? (
+            <div aria-live="polite">
+              <h2 className="signup-title">Check your email</h2>
+              <p role="status">We sent a verification link to {email.trim()}.</p>
+              <p>Open that link to verify your email and continue.</p>
+              {error && <p role="alert">{error}</p>}
+              {resendMessage && <p role="status">{resendMessage}</p>}
+              <button type="button" onClick={handleResendConfirmation} disabled={resending}>
+                {resending ? "Sending…" : "Resend verification email"}
+              </button>
+              <Link to="/login" state={{ from: returnTo }}>Go to Log In</Link>
+            </div>
+          ) : <>
+          <h2 className="signup-title">Create Account</h2>
 
           <p className="signup-subtitle">
             Combine online orders with local people to reduce/eliminate delivery fees.
@@ -133,11 +125,14 @@ export default function SignUpPage() {
             <div className="divider-line"></div>
           </div>
 
+          <form onSubmit={handleSignUp}>
           <div className="form-group">
-            <label>Full Name</label>
+            <label htmlFor="signup-name">Full Name</label>
 
             <input
               type="text"
+              id="signup-name"
+              maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Maya Lin"
@@ -145,10 +140,14 @@ export default function SignUpPage() {
           </div>
 
           <div className="form-group">
-            <label>Email Address</label>
+            <label htmlFor="signup-email">Email Address</label>
 
             <input
               type="email"
+              id="signup-email"
+              autoComplete="email"
+              maxLength={255}
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
@@ -156,11 +155,13 @@ export default function SignUpPage() {
           </div>
 
           <div className="form-group">
-            <label>Building Address / Zip</label>
+            <label htmlFor="signup-location">Building Address / Zip (optional)</label>
 
             <div className="address-wrapper">
               <input
                 type="text"
+                id="signup-location"
+                maxLength={100}
                 value={location}
                 onChange={(e) =>
                   setLocation(e.target.value)
@@ -176,10 +177,14 @@ export default function SignUpPage() {
           </div>
 
           <div className="form-group">
-            <label>Password</label>
+            <label htmlFor="signup-password">Password</label>
 
             <input
               type="password"
+              id="signup-password"
+              autoComplete="new-password"
+              minLength={8}
+              required
               value={password}
               onChange={(e) =>
                 setPassword(e.target.value)
@@ -188,29 +193,24 @@ export default function SignUpPage() {
             />
           </div>
 
-          {
-            error && (
-              <p style={{ color: "red" }}>
-                {error}
-              </p>
-            )
-          }
+          {error && <p className="auth-error" role="alert">{error}</p>}
 
           <button
-            type="button"
+            type="submit"
             className="create-account-button"
-            onClick={handleSignUp}
             disabled={loading}
           >
             {loading ? "Creating..." : "Create Account"}
             <ArrowRight size={20} />
           </button>
+          </form>
 
           <p className="login-link">
             Already have an account?
             {" "}
-            <Link to="/login"><span>Log in</span></Link>
+            <Link to="/login" state={{ from: returnTo }}><span>Log in</span></Link>
           </p>
+          </>}
 
         </div>
       </div>

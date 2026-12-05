@@ -20,7 +20,15 @@ begin
         or new.status is distinct from 'Active'
         or not exists (
             select 1 from public.users u
-            where u.userid = new.userid and u.authid::text = auth.uid()::text
+            where u.userid = new.userid
+                and u.authid = auth.uid()
+                and u.status = true
+                and u.deleted_at is null
+        )
+        or not exists (
+            select 1 from public.cart c
+            where c.cartid = new.cartid
+                and c.status in ('Active', 'Closed')
         )
     ) then
         raise exception 'Only active participants can confirm their own payment'
@@ -42,15 +50,42 @@ security definer
 set search_path = ''
 as $$
 declare
+    v_userid integer;
+    cart_row public.cart%rowtype;
     participant public.cartparticipant%rowtype;
 begin
+    select u.userid into v_userid
+    from public.users u
+    where u.authid = auth.uid()
+        and u.status = true
+        and u.deleted_at is null
+    for share;
+
+    if v_userid is null then
+        raise exception 'Active user profile required'
+            using errcode = '42501';
+    end if;
+
+    select c.* into cart_row
+    from public.cart c
+    where c.cartid = p_cartid
+    for update;
+
+    if not found then
+        raise exception 'Cart not found' using errcode = 'P0002';
+    end if;
+
+    if cart_row.status not in ('Active', 'Closed') then
+        raise exception 'Payment confirmation is unavailable for this cart'
+            using errcode = 'P0001';
+    end if;
+
     select p.* into participant
     from public.cartparticipant p
-    join public.users u on u.userid = p.userid
-    where p.cartid = p_cartid
+    where p.cartid = cart_row.cartid
+        and p.userid = v_userid
         and p.status = 'Active'
-        and u.authid::text = auth.uid()::text
-    for update of p;
+    for update;
 
     if not found then
         raise exception 'Only active participants can confirm their own payment'

@@ -56,8 +56,8 @@ export function CreateCartPage() {
         setSubmitError("Please select a store.");
         return;
       }
-      if (!location || location.length > 30) {
-        setSubmitError("Enter a location between 1 and 30 characters.");
+      if (!location || location.length > 255) {
+        setSubmitError("Enter a pickup location between 1 and 255 characters.");
         return;
       }
       if (
@@ -76,9 +76,9 @@ export function CreateCartPage() {
       if (
         !startingAmount.trim() ||
         !Number.isFinite(Number(startingAmount)) ||
-        Number(startingAmount) < 0
+        Number(startingAmount) <= 0
       ) {
-        setSubmitError("Your planned amount must be zero or greater.");
+        setSubmitError("Your planned amount must be greater than zero.");
         return;
       }
 
@@ -149,8 +149,8 @@ export function CreateCartPage() {
     setAddStoreError("");
     const name = storeName.trim();
     const minimum = newStoreMinimum.trim();
-    if (!name || name.length > 20) {
-      setAddStoreError("Enter a store name between 1 and 20 characters.");
+    if (!name || name.length > 100) {
+      setAddStoreError("Enter a store name between 1 and 100 characters.");
       return;
     }
     if (
@@ -201,7 +201,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                     id="store-input"
                     name="store-name"
                     value={storeName}
-                    maxLength={20}
+                    maxLength={100}
                     placeholder="Search or enter a store name"
                     className="general-text"
                     required
@@ -273,7 +273,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                       <input
                         id="new-store-address"
                         type="text"
-                        maxLength={30}
+                        maxLength={255}
                         value={newStoreAddress}
                         onChange={(event) => setNewStoreAddress(event.target.value)}
                       />
@@ -343,7 +343,8 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                 </label>
                 <input
                   type="text" id="location-input" name="location-input"
-                  list="prev-locations" placeholder="Type or select..." required
+                  maxLength={255} list="prev-locations"
+                  placeholder="Type or select..." required
                   className="info-text"
                 />
 

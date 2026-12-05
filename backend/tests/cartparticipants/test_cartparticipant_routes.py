@@ -58,6 +58,8 @@ def test_join_cart_route(
 
 # Checks that invalid amounts and caller-supplied user IDs are rejected.
 @pytest.mark.parametrize("body", [
+    {},
+    {"amountcontributed": "0.00"},
     {"amountcontributed": "-1.00"},
     {"amountcontributed": "10.555"},
     {"amountcontributed": "10.00", "userid": 99},
@@ -90,6 +92,7 @@ def test_update_contribution_route(
 # Checks that invalid amounts and another user's ID are rejected.
 @pytest.mark.parametrize("body", [
     {},
+    {"amountcontributed": "0.00"},
     {"amountcontributed": "-1.00"},
     {"amountcontributed": "10.555"},
     {"amountcontributed": "20.00", "userid": 99},
@@ -129,7 +132,7 @@ def test_confirm_payment_uses_the_signed_in_participant(authenticated_client, fa
     response = authenticated_client.put("/api/cart/1/participants/me/payment", json={"userid": 99})
 
     assert response.status_code == 200
-    assert response.json() == paid
+    assert response.json() == {**paid, "joined_at": None}
     fake_db.rpc.assert_called_once_with("confirm_cart_payment", {"p_cartid": 1})
 
 

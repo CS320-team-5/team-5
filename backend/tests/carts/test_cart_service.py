@@ -36,7 +36,7 @@ def test_create_cart_calls_owner_function(cart_row, session):
     )
     session.db.rpc.assert_called_once_with(
         "create_cart_with_owner",
-        {"p_storeid": 1,"p_location": "Amherst","p_deadline": "2026-12-01T18:00:00-05:00","p_minimumamount": "25.00","p_owner_amount": "10.50", "p_notes": None,},
+        {"p_storeid": 1,"p_location": "Amherst","p_deadline": "2026-12-01T18:00:00-05:00","p_minimumamount": "25.00","p_owner_amount": "10.50", "p_notes": None, "p_pickup_latitude": None, "p_pickup_longitude": None,},
     )
     session.db.table.assert_not_called()
     assert result.owneruserid == 7
@@ -76,6 +76,7 @@ def test_create_past_deadline_does_not_insert(session):
         storeid=1,
         deadline=FIXED_NOW - timedelta(seconds=1),
         minimumamount="25.00",
+        owneramount="1.00",
     )
     with pytest.raises(HTTPException) as error:
         cart_service.create_cart(body=body, session=session)
@@ -84,7 +85,9 @@ def test_create_past_deadline_does_not_insert(session):
 
 # Checks that a deadline set to the current time is rejected before saving.
 def test_create_deadline_equal_to_now_does_not_insert(session):
-    body = CartCreate(storeid=1, deadline=FIXED_NOW, minimumamount="25.00")
+    body = CartCreate(
+        storeid=1, deadline=FIXED_NOW, minimumamount="25.00", owneramount="1.00"
+    )
     with pytest.raises(HTTPException) as error:
         cart_service.create_cart(body=body, session=session)
     assert error.value.status_code == 422
@@ -138,7 +141,7 @@ def test_new_deadline_cannot_be_in_past(full_cart, session):
     {"location": "Boston"},
     {"minimumamount": "30.00"},
     {"deadline": FIXED_NOW + timedelta(hours=1)},
-    {"status": "Inactive"},
+    {"status": "Closed"},
     {"location": None},
 ])
 
@@ -146,18 +149,15 @@ def test_owner_alone_can_change_cart(full_cart, session, changes):
     body = CartUpdate(**changes)
     updated = full_cart.model_copy(update=body.model_dump(exclude_unset=True))
     query = session.db.table.return_value
-    query.execute.side_effect = [
-        SimpleNamespace(data=[]),  # No other active participants.
-        SimpleNamespace(data=[updated.model_dump(mode="json")]),
-    ]
+    query.execute.return_value.data = []  # No other active participants.
+    session.db.rpc.return_value.execute.return_value.data = [updated.model_dump(mode="json")]
     result = cart_service.update_cart(body=body, cart_id=1, session=session)
     assert result == updated
-    query.update.assert_called_once_with(body.model_dump(mode="json", exclude_unset=True))
-    query.eq.assert_any_call("owneruserid", session.user_id)
+    session.db.rpc.assert_called_once()
+    assert session.db.rpc.call_args.args[0] == "update_cart_with_rules"
 
 @pytest.mark.parametrize("changes", [
-    {"status": "Inactive"},
-    {"deadline": FIXED_NOW + timedelta(hours=1)},
+    {"storeid": 2},
     {"location": "Boston"},
     {"minimumamount": "30.00"},
 ])
@@ -176,7 +176,7 @@ def test_participants_prevent_unwanted_updates(
         )
 
     assert error.value.status_code == 409
-    query.update.assert_not_called()
+    session.db.rpc.assert_not_called()
 
 # Checks that the owner can extend the deadline even after another user joins.
 def test_participants_allow_deadline_extension(full_cart, session):
@@ -184,10 +184,8 @@ def test_participants_allow_deadline_extension(full_cart, session):
     updated = full_cart.model_copy(update={"deadline": deadline})
 
     query = session.db.table.return_value
-    query.execute.side_effect = [
-        SimpleNamespace(data=[{"userid": 2}]),
-        SimpleNamespace(data=[updated.model_dump(mode="json")]),
-    ]
+    query.execute.return_value.data = [{"userid": 2}]
+    session.db.rpc.return_value.execute.return_value.data = [updated.model_dump(mode="json")]
 
     result = cart_service.update_cart(
         body=CartUpdate(deadline=deadline),
@@ -196,7 +194,87 @@ def test_participants_allow_deadline_extension(full_cart, session):
     )
 
     assert result.deadline == deadline
-    query.update.assert_called_once()
+    session.db.rpc.assert_called_once()
+
+
+def test_participants_may_allow_deadline_to_move_earlier(full_cart, session):
+    deadline = full_cart.deadline - timedelta(hours=1)
+    updated = full_cart.model_copy(update={"deadline": deadline})
+    session.db.table.return_value.execute.return_value.data = [{"userid": 2}]
+    session.db.rpc.return_value.execute.return_value.data = [updated.model_dump(mode="json")]
+
+    result = cart_service.update_cart(
+        body=CartUpdate(deadline=deadline), cart_id=1, session=session,
+    )
+
+    assert result.deadline == deadline
+    session.db.rpc.assert_called_once()
+
+
+def test_pickup_coordinate_pair_is_sent_to_update_rpc(full_cart, session):
+    body = CartUpdate(pickup_latitude="42.123456", pickup_longitude="-71.123456")
+    updated = full_cart.model_copy(update=body.model_dump(exclude_unset=True))
+    session.db.table.return_value.execute.return_value.data = []
+    session.db.rpc.return_value.execute.return_value.data = [
+        updated.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(body=body, cart_id=1, session=session)
+
+    assert result == updated
+    params = session.db.rpc.call_args.args[1]
+    assert params["p_pickup_latitude"] == "42.123456"
+    assert params["p_pickup_longitude"] == "-71.123456"
+    assert params["p_change_pickup_latitude"] is True
+    assert params["p_change_pickup_longitude"] is True
+
+
+def test_owner_cannot_complete_open_cart(full_cart, session):
+    with pytest.raises(HTTPException) as error:
+        cart_service.update_cart(
+            body=CartUpdate(status="Completed"), cart_id=1, session=session,
+        )
+    assert error.value.status_code == 409
+    session.db.rpc.assert_not_called()
+
+
+def test_closed_cart_can_be_completed(monkeypatch, future_cart, session):
+    closed = future_cart.model_copy(update={"status": "Closed"})
+    completed = closed.model_copy(update={"status": "Completed"})
+    monkeypatch.setattr(cart_service, "find_cart", lambda db, cart_id: closed)
+    session.db.rpc.return_value.execute.return_value.data = [completed.model_dump(mode="json")]
+
+    result = cart_service.update_cart(
+        body=CartUpdate(status="Completed"), cart_id=1, session=session,
+    )
+
+    assert result.status == "Completed"
+    session.db.rpc.assert_called_once()
+
+
+def test_lifecycle_change_must_be_separate_from_detail_update(full_cart, session):
+    with pytest.raises(HTTPException) as error:
+        cart_service.update_cart(
+            body=CartUpdate(status="Closed", notes="done"),
+            cart_id=1, session=session,
+        )
+
+    assert error.value.status_code == 422
+    session.db.rpc.assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["Completed", "Canceled"])
+def test_final_cart_cannot_be_changed(monkeypatch, future_cart, session, status):
+    final_cart = future_cart.model_copy(update={"status": status})
+    monkeypatch.setattr(cart_service, "find_cart", lambda db, cart_id: final_cart)
+
+    with pytest.raises(HTTPException) as error:
+        cart_service.update_cart(
+            body=CartUpdate(notes="after final"), cart_id=1, session=session,
+        )
+
+    assert error.value.status_code == 409
+    session.db.rpc.assert_not_called()
 
 
 # Checks that ended carts cannot be deleted, preserving their history.

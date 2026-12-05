@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 ParticipantStatus = Literal["Active", "Inactive"]
 
@@ -9,8 +9,7 @@ ParticipantStatus = Literal["Active", "Inactive"]
 class ParticipantJoin(BaseModel):
     model_config = ConfigDict(extra="forbid")
     amountcontributed: Decimal = Field(
-        default=Decimal("0.00"),
-        ge=0,
+        gt=0,
         max_digits=10,
         decimal_places=2,
     )
@@ -20,7 +19,7 @@ class ParticipantJoin(BaseModel):
 class ParticipantUpdate(BaseModel): 
     model_config = ConfigDict(extra="forbid")
     amountcontributed: Decimal = Field(
-        ge=0,
+        gt=0,
         max_digits=10,
         decimal_places=2,
     )
@@ -36,6 +35,7 @@ class CartParticipant(BaseModel):
         decimal_places=2,
     )
     joindate: date
+    joined_at: AwareDatetime | None = None
 
 
 class CartParticipantWithPayment(CartParticipant):

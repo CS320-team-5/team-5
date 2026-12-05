@@ -5,6 +5,8 @@ export type StoreInput = {
   storetype: "restaurant" | "groceries" | "electronics" | "etc";
   address: string | null;
   minimumorderamount: string;
+  latitude?: string | null;
+  longitude?: string | null;
 };
 
 export type Store = StoreInput & {

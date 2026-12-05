@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { beforeEach, afterEach, test, expect, vi } from 'vitest'
@@ -44,7 +44,7 @@ beforeEach(() => {
   api.getCartMessages.mockResolvedValue([])
 })
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.useRealTimers() })
 
 async function saveSixDollars() {
   render(
@@ -56,8 +56,7 @@ async function saveSixDollars() {
   )
   const user = userEvent.setup()
   const input = await screen.findByLabelText('Your contribution')
-  await user.clear(input)
-  await user.type(input, '6.00')
+  fireEvent.change(input, { target: { value: '6.00' } })
   await user.click(
     screen.getByRole('button', { name: 'Save contribution' })
   )
@@ -78,4 +77,169 @@ test('shows an error when saving fails', async () => {
   await saveSixDollars()
   expect(await screen.findByText('Save failed')).toBeTruthy()
   expect(screen.getByText('$5.00')).toBeTruthy()
+})
+
+test('removes server-deleted messages while retaining failed optimistic messages', async () => {
+  api.getCartMessages
+    .mockResolvedValueOnce([{ messageid: 1, cartid: 10, userid: 8, messagetext: 'Server message', timestamp: '2026-01-01T00:00:00Z' }])
+    .mockResolvedValue([])
+  api.sendCartMessage.mockRejectedValue(new Error('Offline'))
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+  const input = screen.getByRole('textbox', { name: 'Message' })
+  fireEvent.change(input, { target: { value: 'Keep this failed send' } })
+  fireEvent.click(screen.getByRole('button', { name: /send/i }))
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
+  expect(screen.getByText('Not sent: Offline')).toBeTruthy()
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+  })
+  expect(screen.queryByText('Server message')).toBeNull()
+  expect(screen.getByText('Keep this failed send')).toBeTruthy()
+  expect(screen.getByText('Not sent: Offline')).toBeTruthy()
+})
+
+test('keeps contribution feedback with the cart that started the save', async () => {
+  const otherCart = { ...cart, cartid: 11, owneruserid: 7 }
+  const otherParticipant = { ...participant, cartid: 11 }
+  api.getMyMessageCarts.mockResolvedValue([cart, otherCart])
+  api.getCartMembers.mockImplementation(id => Promise.resolve([
+    id === 11 ? otherParticipant : participant,
+  ]))
+  let finishSave
+  api.updateMyContribution.mockReturnValue(new Promise(resolve => { finishSave = resolve }))
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  fireEvent.change(await screen.findByLabelText('Your contribution'), { target: { value: '6.00' } })
+  await user.click(screen.getByRole('button', { name: 'Save contribution' }))
+  await user.click(await screen.findByRole('button', { name: /Cart #11/ }))
+  expect(screen.getByRole('button', { name: 'Save contribution' }).textContent).toContain('Save contribution')
+  expect(screen.getByRole('button', { name: 'Save contribution' }).disabled).toBe(false)
+  await act(async () => finishSave({ ...participant, amountcontributed: '6.00' }))
+  await user.click(screen.getByRole('button', { name: /Cart #10/ }))
+  expect(await screen.findByText('Contribution saved.')).toBeTruthy()
+})
+
+test('does not auto-scroll for a refresh that only updates an existing message', async () => {
+  api.getCartMessages
+    .mockResolvedValueOnce([{ messageid: 1, cartid: 10, userid: 8, messagetext: 'Original text', timestamp: '2026-01-01T00:00:00Z' }])
+    .mockResolvedValue([{ messageid: 1, cartid: 10, userid: 8, messagetext: 'Edited text', timestamp: '2026-01-01T00:00:00Z' }])
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+  const log = screen.getByRole('log')
+  let scrollTop = 0
+  const setScrollTop = vi.fn(value => { scrollTop = value })
+  Object.defineProperty(log, 'scrollTop', { configurable: true, get: () => scrollTop, set: setScrollTop })
+  setScrollTop.mockClear()
+  fireEvent.scroll(log)
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+  })
+  expect(screen.getByText('Edited text')).toBeTruthy()
+  expect(setScrollTop).not.toHaveBeenCalled()
+})
+
+test('refreshes the cart list periodically', async () => {
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+  expect(api.getMyMessageCarts).toHaveBeenCalledTimes(1)
+  await act(async () => {
+    vi.advanceTimersByTime(15000)
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+  })
+  expect(api.getMyMessageCarts).toHaveBeenCalledTimes(2)
+})
+
+test('keeps the submitted and newly typed drafts with their cart after a deferred send', async () => {
+  const otherCart = { ...cart, cartid: 11, owneruserid: 7 }
+  api.getMyMessageCarts.mockResolvedValue([cart, otherCart])
+  api.getCartMembers.mockImplementation(id => Promise.resolve([
+    { ...participant, cartid: id },
+  ]))
+  let finishSend
+  api.sendCartMessage.mockReturnValue(new Promise(resolve => { finishSend = resolve }))
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const input = await screen.findByRole('textbox', { name: 'Message' })
+  await user.type(input, 'submitted message')
+  await user.click(screen.getByRole('button', { name: /send/i }))
+  expect(input.value).toBe('')
+  expect(screen.getByText('submitted message')).toBeTruthy()
+
+  await user.type(input, 'new draft')
+  await user.click(await screen.findByRole('button', { name: /Cart #11/ }))
+  expect(await screen.findByRole('heading', { name: 'Cart #11 Group Chat' })).toBeTruthy()
+  expect(screen.queryByText('submitted message')).toBeNull()
+
+  await act(async () => finishSend({
+    messageid: 91,
+    cartid: 10,
+    userid: 7,
+    messagetext: 'submitted message',
+    timestamp: '2026-01-01T00:00:00Z',
+  }))
+  expect(screen.queryByText('submitted message')).toBeNull()
+
+  await user.click(screen.getByRole('button', { name: /Cart #10/ }))
+  expect(await screen.findByText('submitted message')).toBeTruthy()
+  expect(screen.getByRole('textbox', { name: 'Message' }).value).toBe('new draft')
+})
+
+test('does not overlap slow message polls and accepts the next completed refresh', async () => {
+  let finishFirstPoll
+  api.getCartMessages
+    .mockReturnValueOnce(new Promise(resolve => { finishFirstPoll = resolve }))
+    .mockResolvedValueOnce([{ messageid: 2, cartid: 10, userid: 8, messagetext: 'Next poll result', timestamp: '2026-01-01T00:00:02Z' }])
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+  expect(api.getCartMessages).toHaveBeenCalledTimes(1)
+
+  await act(async () => {
+    vi.advanceTimersByTime(11000)
+    await Promise.resolve()
+  })
+  expect(api.getCartMessages).toHaveBeenCalledTimes(1)
+
+  await act(async () => finishFirstPoll([
+    { messageid: 1, cartid: 10, userid: 8, messagetext: 'Slow poll result', timestamp: '2026-01-01T00:00:01Z' },
+  ]))
+  expect(screen.getByText('Slow poll result')).toBeTruthy()
+
+  await act(async () => {
+    vi.advanceTimersByTime(5000)
+    await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
+  })
+  expect(api.getCartMessages).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Next poll result')).toBeTruthy()
 })

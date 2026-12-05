@@ -10,7 +10,8 @@ from app.database import get_supabase
 
 @pytest.fixture
 def saved_review():
-    return {"reviewid": 7, "targetuserid": 1, "authoruserid": 2, "rating": 5, "commentbody": "Great!"}
+    return {"reviewid": 7, "targetuserid": 1, "authoruserid": 2, "rating": 5,
+            "commentbody": "Great!", "timeStamp": "2026-12-05T12:00:00Z"}
 
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def test_post_review_success(client, saved_review, monkeypatch):
     response = client.post("/reviews", json=payload)
     assert response.status_code == 201
     assert response.json() == saved_review
-    assert fake.call_args.args[1].model_dump() == payload
+    assert fake.call_args.args[1].model_dump(mode="json") == payload
 
 
 @pytest.mark.parametrize("payload", [

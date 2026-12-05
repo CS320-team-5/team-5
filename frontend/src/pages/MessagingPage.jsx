@@ -12,6 +12,7 @@ import AppHomeLink from '../components/AppHomeLink'
 const initialsFor = (name) => (name || '?').split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase()
 const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 const isOpen = (cart) => cart?.status === 'Active' && Date.parse(cart.deadline) > Date.now()
+const canMessage = (cart) => ['Active', 'Closed'].includes(cart?.status)
 const noMembers = []
 
 function MessagingPage() {
@@ -32,6 +33,10 @@ function MessagingPage() {
   const [error, setError] = useState('')
   const [chatError, setChatError] = useState('')
   const messageList = useRef(null)
+  const wasNearBottom = useRef(true)
+  const scrollAfterSend = useRef(false)
+  const previousVisibleMessages = useRef({ cartId: null, ids: new Set() })
+  const cartRequestId = useRef(0)
   const lastConfirmation = useRef(null)
   const cart = carts.find(item => item.cartid === selectedId)
   const cartId = cart?.cartid
@@ -40,12 +45,14 @@ function MessagingPage() {
   const ownContribution = members.find(member => member.userid === profile?.userid)
   const draft = drafts[selectedId] ?? ''
   const messages = messagesByCart[selectedId] ?? []
-  const canSend = isOpen(cart)
+  const canSend = canMessage(cart)
   const percentage = cart?.minimumamount ? Math.round(Number(cart.currentamount) / Number(cart.minimumamount) * 100) : 0
   const [contribution, setContribution] = useState('')
-  const [savingContribution, setSavingContribution] = useState(false)
-  const [contributionError, setContributionError] = useState('')
-  const [contributionSuccess, setContributionSuccess] = useState('')
+  const [savingContributions, setSavingContributions] = useState([])
+  const [contributionResults, setContributionResults] = useState({})
+  const savingContribution = savingContributions.includes(selectedId)
+  const contributionError = contributionResults[selectedId]?.error ?? ''
+  const contributionSuccess = contributionResults[selectedId]?.success ?? ''
   const myParticipant = members.find(
     member =>
       member.cartid === selectedId &&
@@ -54,8 +61,6 @@ function MessagingPage() {
   )
   useEffect(() => {
     setContribution(myParticipant ? String(myParticipant.amountcontributed) : '')
-    setContributionError('')
-    setContributionSuccess('')
   }, [selectedId, myParticipant?.amountcontributed])
   useEffect(() => {
     let active = true
@@ -70,28 +75,52 @@ function MessagingPage() {
   }, [])
 
   useEffect(() => {
+    if (loadingCarts) return
+    let active = true
+    let reading = false
+    const refreshCarts = async () => {
+      if (reading) return
+      reading = true
+      const requestId = ++cartRequestId.current
+      try {
+        const latest = await getMyMessageCarts()
+        if (active && requestId === cartRequestId.current) {
+          setCarts(latest)
+          setError('')
+        }
+      } catch (reason) {
+        if (active && requestId === cartRequestId.current) setError(reason.message)
+      } finally { reading = false }
+    }
+    const interval = window.setInterval(refreshCarts, 15000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [loadingCarts])
+
+  useEffect(() => {
     setChatError('')
     if (!validId || loadingCarts || cartId == null) return
     let active = true
     setLoadingChat(true)
+    let readingMessages = false
     const refresh = async () => {
+      if (readingMessages) return
+      readingMessages = true
       try {
         const received = await getCartMessages(selectedId)
         if (active) {
-          // Retain pending/failed local messages, and confirmed sends that a
-          // concurrent/older poll hasn't returned yet.
           setMessagesByCart(previous => {
             const existing = previous[selectedId] ?? []
             const receivedIds = new Set(received.map(message => message.messageid))
             const local = existing.filter(message =>
-              message.localStatus || !receivedIds.has(message.messageid)
+              message.localStatus === 'pending' || message.localStatus === 'failed' ||
+              (message.localStatus === 'awaiting-sync' && !receivedIds.has(message.messageid))
             )
             return { ...previous, [selectedId]: [...received, ...local] }
           })
           setChatError('')
         }
       } catch (reason) { if (active) setChatError(reason.message) }
-      finally { if (active) setLoadingChat(false) }
+      finally { readingMessages = false; if (active) setLoadingChat(false) }
     }
     let readingMembers = false
     async function refreshMembers() {
@@ -133,52 +162,68 @@ function MessagingPage() {
   }, [cart?.owneruserid, members, messages, names, profile])
 
   useEffect(() => {
-    if (messageList.current) messageList.current.scrollTop = messageList.current.scrollHeight
+    const previous = previousVisibleMessages.current
+    const ids = new Set(messages.map(message => message.messageid))
+    const selectionChanged = previous.cartId !== selectedId
+    const added = [...ids].some(id => !previous.ids.has(id))
+    previousVisibleMessages.current = { cartId: selectedId, ids }
+    if (messageList.current && (selectionChanged || scrollAfterSend.current || (added && wasNearBottom.current))) {
+      messageList.current.scrollTop = messageList.current.scrollHeight
+      wasNearBottom.current = true
+    }
+    scrollAfterSend.current = false
   }, [messages, selectedId])
   async function saveContribution(event) {
     event.preventDefault()
     if (!myParticipant || !isOpen(cart) || savingContribution) return
     const amount = contribution.trim()
-    if (!/^\d+(\.\d{1,2})?$/.test(amount)) {
-      setContributionError(
-        'Enter a nonnegative amount with no more than two decimal places.'
-      )
-      setContributionSuccess('')
+    if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
+      setContributionResults(previous => ({
+        ...previous,
+        [selectedId]: { error: 'Enter an amount greater than zero with no more than two decimal places.' },
+      }))
       return
     }
     const targetCartId = selectedId
-    setSavingContribution(true)
-    setContributionError('')
-    setContributionSuccess('')
+    setSavingContributions(previous => [...new Set([...previous, targetCartId])])
+    setContributionResults(previous => ({ ...previous, [targetCartId]: {} }))
     try {
       const saved = await updateMyContribution(targetCartId, amount)
-      setMembers(previous =>
-        previous.map(member =>
-          member.cartid === targetCartId &&
-          member.userid === saved.userid
-            ? saved
-            : member
-        )
-      )
+      setRoster(previous => previous?.cartId === targetCartId
+        ? {
+            ...previous,
+            members: previous.members.map(member =>
+              member.cartid === targetCartId &&
+              member.userid === saved.userid
+                ? saved
+                : member
+            ),
+          }
+        : previous)
       try {
+        const requestId = ++cartRequestId.current
         const updatedCarts = await getMyMessageCarts()
-        setCarts(updatedCarts)
-        setContributionSuccess('Contribution saved.')
+        if (requestId === cartRequestId.current) setCarts(updatedCarts)
+        setContributionResults(previous => ({
+          ...previous, [targetCartId]: { success: 'Contribution saved.' },
+        }))
       } catch {
-        setContributionError(
-          'Your contribution was saved, but the cart total could not refresh. Reload the page.'
-        )
+        setContributionResults(previous => ({
+          ...previous, [targetCartId]: { error: 'Your contribution was saved, but the cart total could not refresh. Reload the page.' },
+        }))
       }
     } catch (reason) {
-      setContributionError(reason.message || 'Could not save contribution.')
+      setContributionResults(previous => ({
+        ...previous, [targetCartId]: { error: reason.message || 'Could not save contribution.' },
+      }))
     } finally {
-      setSavingContribution(false)
+      setSavingContributions(previous => previous.filter(id => id !== targetCartId))
     }
   }
   function setDraft(text) { setDrafts(previous => ({ ...previous, [selectedId]: text })) }
 
   async function confirmPayment() {
-    if (ownContribution?.paymentconfirmed !== false || payment?.pending) return
+    if (ownContribution?.paymentconfirmed !== false || payment?.pending || !canMessage(cart)) return
     setPayment({ cartId, pending: true })
     try {
       const saved = await confirmCartPayment(cartId)
@@ -210,6 +255,7 @@ function MessagingPage() {
       timestamp: new Date().toISOString(),
       localStatus: 'pending',
     }
+    scrollAfterSend.current = true
 
     // Clear only what was submitted, immediately, not when the request completes.
     // Quick replies do not disturb a draft the user is typing.
@@ -230,7 +276,7 @@ function MessagingPage() {
         const alreadyPresent = withoutTemporary.some(message => message.messageid === saved.messageid)
         return {
           ...previous,
-          [targetCartId]: alreadyPresent ? withoutTemporary : [...withoutTemporary, saved],
+          [targetCartId]: alreadyPresent ? withoutTemporary : [...withoutTemporary, { ...saved, localStatus: 'awaiting-sync' }],
         }
       })
     } catch (reason) {
@@ -317,7 +363,7 @@ function MessagingPage() {
                       <input
                         id="contribution-amount"
                         type="number"
-                        min="0"
+                        min="0.01"
                         max="99999999.99"
                         step="0.01"
                         required
@@ -334,8 +380,7 @@ function MessagingPage() {
                         }}
                         onChange={event => {
                           setContribution(event.target.value)
-                          setContributionError('')
-                          setContributionSuccess('')
+                          setContributionResults(previous => ({ ...previous, [selectedId]: {} }))
                         }}
                         disabled={savingContribution || !isOpen(cart)}
                       />
@@ -383,7 +428,7 @@ function MessagingPage() {
                         </span>
                       ) : <span>Payment status unavailable</span>}
                     </p>}
-                    {member.own && member.contribution?.paymentconfirmed === false && (
+                    {member.own && canMessage(cart) && member.contribution?.paymentconfirmed === false && (
                       <button className="join-button confirm-payment" type="button" disabled={payment?.pending} onClick={confirmPayment}>
                         {payment?.pending && payment.cartId === cartId ? 'Confirming…' : 'Confirm Payment'}
                       </button>
@@ -405,7 +450,10 @@ function MessagingPage() {
             </div></div>
             {!loadingCarts && routeId && (!validId || !cart) && !error && <p role="alert">This cart conversation is not available to your account.</p>}
             {chatError && <p role="alert">{chatError}</p>}
-            <div className="message-list" role="log" aria-labelledby="chat-title" tabIndex={0} ref={messageList}>
+              <div className="message-list" role="log" aria-labelledby="chat-title" tabIndex={0} ref={messageList} onScroll={event => {
+                const element = event.currentTarget
+                wasNearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48
+              }}>
               {cart && !loadingChat && !chatError && messages.length === 0 && <p>No messages yet. Say hello to your cart!</p>}
               {cart && messages.map(message => {
                 const own = message.userid === profile?.userid

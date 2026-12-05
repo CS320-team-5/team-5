@@ -2,15 +2,19 @@ import pytest
 from pydantic import ValidationError
 from app.models.cartparticipant import ParticipantJoin, ParticipantUpdate
 from decimal import Decimal
-# Checks that joining without an amount starts the contribution at zero.
-def test_join_defaults_to_zero():
-    participant = ParticipantJoin()
+# Joining requires an explicit positive contribution.
+def test_join_requires_amount():
+    with pytest.raises(ValidationError):
+        ParticipantJoin()
 
-    assert participant.amountcontributed == Decimal("0.00")
+
+def test_join_rejects_zero():
+    with pytest.raises(ValidationError):
+        ParticipantJoin(amountcontributed="0.00")
 
 
 # Checks that valid contribution amounts are accepted.
-@pytest.mark.parametrize("amount", ["0.00", "10.50"])
+@pytest.mark.parametrize("amount", ["0.01", "10.50"])
 def test_join_accepts_valid_amount(amount):
     participant = ParticipantJoin(amountcontributed=amount)
 
@@ -22,6 +26,11 @@ def test_join_accepts_valid_amount(amount):
 def test_negative_contribution_is_rejected(model):
     with pytest.raises(ValidationError):
         model(amountcontributed="-1.00")
+
+
+def test_update_rejects_zero_contribution():
+    with pytest.raises(ValidationError):
+        ParticipantUpdate(amountcontributed="0.00")
 
 
 # Checks that amounts cannot contain fractions smaller than one cent.

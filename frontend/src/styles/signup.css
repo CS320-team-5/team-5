@@ -138,6 +138,18 @@
   box-sizing: border-box;
 }
 
+.signup-page .auth-error {
+  color: #b5260b;
+  margin: 8px 0;
+}
+
+.signup-page .auth-action-links {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
 .signup-page .address-wrapper {
   position: relative;
 }

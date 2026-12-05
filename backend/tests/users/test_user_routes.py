@@ -32,7 +32,6 @@ def test_get_user(client, fake_db, monkeypatch):
     assert response.json() == {
         "userid": 12,
         "name": "Other User",
-        "location": "Boston",
     }
     get_user.assert_called_once_with(fake_db, 12)
 
