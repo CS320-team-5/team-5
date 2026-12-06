@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from './AuthContext'
 import { safeReturnTo } from './redirects'
-import '../styles/theme.css'
 import '../styles/signup.css'
 
 export default function AuthCallbackPage() {
