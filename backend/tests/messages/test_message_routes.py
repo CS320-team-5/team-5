@@ -27,10 +27,31 @@ def test_reject_sender_override(authenticated_client, monkeypatch):
 
 
 def test_list(authenticated_client, monkeypatch):
-    monkeypatch.setattr(routes.service, "get_cart_messages", lambda session, cid, limit: [Message.model_validate(ROW)])
+    monkeypatch.setattr(routes.service, "get_cart_messages", lambda session, cid, limit, before_timestamp=None, before_messageid=None: {
+        "items": [Message.model_validate(ROW)], "next_cursor": None,
+    })
     response = authenticated_client.get("/api/message/cart/3?limit=20")
     assert response.status_code == 200
-    assert response.json()[0]["messagetext"] == "Hello"
+    assert response.json()["items"][0]["messagetext"] == "Hello"
+    assert response.json()["next_cursor"] is None
+
+
+def test_list_passes_cursor_to_service(authenticated_client, monkeypatch):
+    get_messages = MagicMock(return_value={"items": [], "next_cursor": None})
+    monkeypatch.setattr(routes.service, "get_cart_messages", get_messages)
+    response = authenticated_client.get(
+        "/api/message/cart/3?limit=20&before_timestamp=2026-12-01T00:00:00Z&before_messageid=11"
+    )
+    assert response.status_code == 200
+    args = get_messages.call_args.args
+    assert args[1:3] == (3, 20)
+    assert args[3].isoformat().startswith("2026-12-01T00:00:00")
+    assert args[4] == 11
+
+
+def test_list_rejects_partial_cursor(authenticated_client):
+    response = authenticated_client.get("/api/message/cart/3?before_messageid=11")
+    assert response.status_code == 422
 
 
 def test_list_limit_validated(authenticated_client):

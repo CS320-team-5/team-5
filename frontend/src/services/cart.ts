@@ -12,6 +12,16 @@ export type CreateCartInput = {
   pickup_longitude?: string | null;
 };
 
+export type CartParticipant = {
+  cartid: number;
+  userid: number;
+  status: 'Active' | 'Inactive';
+  amountcontributed: string | number;
+  joindate: string;
+  joined_at: string | null;
+  paymentconfirmed?: boolean | null;
+};
+
 export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
   cartid: number;
   owneruserid: number;
@@ -50,7 +60,7 @@ export async function createCart(
   return data;
 }
 
-export async function joinCart(cartId: number, amountcontributed: string) {
+export async function joinCart(cartId: number, amountcontributed: string): Promise<CartParticipant> {
   const session = await getSession();
   if (!session?.access_token) {
     throw new Error("Please log in before joining a cart.");
@@ -75,7 +85,7 @@ export async function joinCart(cartId: number, amountcontributed: string) {
           : "Could not join the cart.";
     throw new Error(message);
   }
-  return data;
+  return data as CartParticipant;
 }
 
 
@@ -87,6 +97,24 @@ export type ApiCart = {
   deadline: string;
   minimumamount: string;
   currentamount: string;
+  status?: "Active" | "Closed" | "Completed" | "Canceled";
+}
+
+export type MyCart = {
+  cart: ApiCart;
+  relationship: 'owner' | 'participant';
+  my_participation: CartParticipant | null;
+};
+
+export async function getMyCarts(signal?: AbortSignal): Promise<MyCart[]> {
+  const session = await getSession();
+  if (!session?.access_token) return [];
+  const response = await fetch('/api/cart/mine', {
+    signal,
+    headers: { Authorization: `Bearer ${session.access_token}` },
+  });
+  if (!response.ok) throw new Error(`Could not load your cart memberships (${response.status}).`);
+  return response.json();
 }
 
 export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
@@ -98,11 +126,16 @@ export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
   return response.json();
 }
 
-export function toCard(cart: ApiCart): CartDetails{
+export function toCard(
+  cart: ApiCart,
+  options: { ownerName?: string; storeName?: string } = {},
+): CartDetails{
   return {
   id: cart.cartid,
-  owner: `User ${cart.owneruserid}`,
-  store: `Store ${cart.storeid}`,
+  owner: options.ownerName ?? `User ${cart.owneruserid}`,
+  ownerId: cart.owneruserid,
+  storeId: cart.storeid,
+  store: options.storeName ?? `Store ${cart.storeid}`,
   pickupLocation: cart.location ?? "Pickup location pending",
   timeLeft: Math.max(
     0,
@@ -112,4 +145,11 @@ export function toCard(cart: ApiCart): CartDetails{
   curr: Number(cart.currentamount),
   openSpots: 0,
  };
+}
+
+export async function getPublicUserName(userId: number, signal?: AbortSignal): Promise<string | null> {
+  const response = await fetch(`/api/user/${userId}`, { signal });
+  if (!response.ok) return null;
+  const profile = await response.json();
+  return typeof profile?.name === 'string' ? profile.name : null;
 }

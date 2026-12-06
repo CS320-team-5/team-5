@@ -32,17 +32,22 @@ def test_find_participant_includes_inactive_records(fake_db, participant_row):
     ]
 
 
-# Checks that the list query requests active users in the correct cart.
-def test_get_active_participants_applies_filters(fake_db, participant_row):
-    rows = [{**participant_row, "userid": 2}]
+# RLS, rather than a repository status filter, selects roster/history rows.
+def test_get_active_participants_leaves_status_filter_to_rls(fake_db, participant_row):
+    rows = [
+        {**participant_row, "userid": 2, "status": "Active"},
+        {**participant_row, "userid": 3, "status": "Inactive"},
+    ]
     query = fake_db.table.return_value
     query.execute.return_value.data = rows
-    assert repository.get_active_participants(fake_db, 1) == rows
+    result = repository.get_active_participants(fake_db, 1)
+    assert result == rows
     fake_db.table.assert_called_once_with("cartparticipant")
-    assert [call.args for call in query.eq.call_args_list] == [
-        ("cartid", 1), ("status", "Active")
-    ]
+    query.eq.assert_called_once_with("cartid", 1)
     query.order.assert_called_once_with("userid")
+    assert [row["status"] for row in result] == [
+        "Active", "Inactive"
+    ]
 
 
 # Checks that no active participants produces an empty list.

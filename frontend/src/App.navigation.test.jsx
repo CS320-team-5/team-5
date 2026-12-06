@@ -53,7 +53,7 @@ test('clicking nav links changes the page', async () => {
 
   await user.click(screen.getByRole('link', { name: /browse carts/i }))
   expect(window.location.pathname).toBe('/dashboard')
-  expect(screen.getByText('Active Community Carts')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Find your next group order' })).toBeTruthy()
 
   await user.click(screen.getByLabelText('Co-Cart home'))
   expect(window.location.pathname).toBe('/')
@@ -93,20 +93,28 @@ test('back button goes to the previous page', async () => {
 })
 
 test.each([
-  ['/dashboard', 'Active Community Carts'],
+  ['/dashboard', 'Find your next group order'],
   ['/messages', 'Log In'],
   ['/create', 'Log In'],
   ['/settings', 'Log In'],
   ['/signup', 'Create Account'],
+  ['/forgot-password', 'Reset your password'],
 ])('loading %s directly shows the right page', (url, expected) => {
   renderApp(url)
   expect(screen.getByRole('heading', { name: expected })).toBeTruthy()
 })
 
+test('recovery callback opens the protected password reset page with the recovery session', async () => {
+  setSession(session)
+  renderApp('/auth/callback?type=recovery')
+  await waitFor(() => expect(window.location.pathname).toBe('/reset-password'))
+  expect(await screen.findByRole('heading', { name: 'Choose a new password' })).toBeTruthy()
+})
+
 test('email callback sends a confirmed session to its saved internal route', async () => {
   setSession(session)
   renderApp('/auth/callback?returnTo=%2Fdashboard')
-  expect(await screen.findByText('Active Community Carts')).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: 'Find your next group order' })).toBeTruthy()
   expect(window.location.pathname).toBe('/dashboard')
 })
 
@@ -124,7 +132,8 @@ test('email callback reads Supabase errors from the URL fragment', () => {
 test('signed-in users can open protected pages directly', () => {
   setSession(session)
   renderApp('/create')
-  expect(screen.getByRole('button', { name: 'Create Cart' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Start a Cart' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Check for matching carts' })).toBeTruthy()
 })
 
 test('dashboard messages link opens cart conversation selection', async () => {
@@ -139,31 +148,38 @@ test('a cart participant can confirm their own payment', async () => {
   const user = userEvent.setup()
   setSession(session)
 
-  const contribution = { cartid: 3, userid: 2, amountcontributed: '15.50', paymentconfirmed: false }
+  const contribution = { cartid: 3, userid: 2, status: 'Active', amountcontributed: '15.50', paymentconfirmed: false }
   const paymentUrl = '/api/cart/3/participants/me/payment'
   const responses = {
     '/api/user/me': { userid: 2, name: 'Riley' },
     '/api/user/1': { userid: 1, name: 'Alex' },
-    '/api/message/carts': [{ cartid: 3, owneruserid: 1, status: 'Active', deadline: '2099-12-31T23:59:00Z', currentamount: '35.50', minimumamount: '50.00' }],
-    '/api/message/cart/3': [],
+    '/api/cart/mine': [{
+      cart: { cartid: 3, owneruserid: 1, status: 'Active', deadline: '2099-12-31T23:59:00Z', currentamount: '35.50', minimumamount: '50.00' },
+      relationship: 'participant',
+      my_participation: contribution,
+    }],
+    '/api/message/cart/3?limit=50': { items: [], next_cursor: null },
     '/api/cart/3/participants': [
       { ...contribution, userid: 1, amountcontributed: '20.00' },
       contribution,
     ],
     [paymentUrl]: { ...contribution, paymentconfirmed: true },
   }
-  const mockFetch = vi.fn(async url => Response.json(responses[url]))
+  const mockFetch = vi.fn(async url => {
+    const key = Object.hasOwn(responses, url) ? url : Object.keys(responses).find(candidate => url.startsWith(candidate))
+    return Response.json(responses[key])
+  })
   vi.stubGlobal('fetch', mockFetch)
   renderApp('/messages/3')
 
   const confirm = await screen.findByRole('button', { name: 'Confirm Payment' })
   expect(confirm.closest('li').textContent).toContain('Riley (You)')
-  expect(screen.getAllByText('Pending')).toHaveLength(2)
+  expect(screen.getAllByText('Payment not confirmed')).toHaveLength(2)
   expect(screen.queryByText(/\$(15\.50|20\.00)/)).toBeNull()
 
   await user.click(confirm)
-  expect(await screen.findByText('Paid')).toBeTruthy()
-  expect(screen.getByText('Pending')).toBeTruthy()
+  expect(await screen.findByText('Payment confirmed')).toBeTruthy()
+  expect(screen.getByText('Payment not confirmed')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
   expect(screen.getByText('$35.50')).toBeTruthy()
   expect(mockFetch).toHaveBeenCalledWith(paymentUrl, {

@@ -4,6 +4,12 @@ export type UserProfile = {
   location: string | null;
 };
 
+export type UserSettings = {
+  courier_arrival_sms: boolean;
+  nearby_cart_alerts: boolean;
+  member_direct_chat_alerts: boolean;
+};
+
 async function userRequest(
   accessToken: string,
   path: string,
@@ -44,6 +50,23 @@ export async function updateCurrentUser(
   changes: Pick<UserProfile, "name" | "location">,
 ): Promise<UserProfile> {
   return userRequest(accessToken, "/api/user/me", {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
+}
+
+export async function getCurrentUserSettings(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<UserSettings> {
+  return userRequest(accessToken, "/api/user/me/settings", {}, signal);
+}
+
+export async function updateCurrentUserSettings(
+  accessToken: string,
+  changes: UserSettings,
+): Promise<UserSettings> {
+  return userRequest(accessToken, "/api/user/me/settings", {
     method: "PATCH",
     body: JSON.stringify(changes),
   });

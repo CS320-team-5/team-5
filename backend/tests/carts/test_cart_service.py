@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi import HTTPException
@@ -109,6 +110,36 @@ def test_history_requests_owner_past_carts_newest_first(session, cart_row):
 def test_history_without_rows_returns_empty_list(session):
     session.db.table.return_value.execute.return_value.data = []
     assert cart_service.get_cart_history(session=session) == []
+
+
+def test_my_carts_parses_owned_and_historical_participation(monkeypatch, session, cart_row):
+    monkeypatch.setattr(
+        cart_service.cart_repository,
+        "get_my_carts",
+        lambda db, user_id: [{
+            "cart": {**cart_row, "owneruserid": 2, "status": "Completed"},
+            "relationship": "participant",
+            "my_participation": {
+                "cartid": 1, "userid": user_id, "status": "Inactive",
+                "amountcontributed": "10.00", "joindate": "2026-10-01",
+                "paymentconfirmed": False,
+            },
+        }],
+    )
+
+    result = cart_service.get_my_carts(session)
+
+    assert len(result) == 1
+    assert result[0].relationship == "participant"
+    assert result[0].my_participation.status == "Inactive"
+
+
+def test_my_carts_uses_authenticated_session_client(session, monkeypatch):
+    get_my_carts = MagicMock(return_value=[])
+    monkeypatch.setattr(cart_service.cart_repository, "get_my_carts", get_my_carts)
+
+    assert cart_service.get_my_carts(session) == []
+    get_my_carts.assert_called_once_with(session.db, session.user_id)
 
 
 # Checks that a cart cannot be edited at or after its deadline.
@@ -252,6 +283,61 @@ def test_closed_cart_can_be_completed(monkeypatch, future_cart, session):
     session.db.rpc.assert_called_once()
 
 
+@pytest.mark.parametrize("requested_status", ["Completed", "Canceled"])
+def test_expired_active_cart_can_take_permitted_final_transition(
+    monkeypatch, future_cart, session, requested_status
+):
+    expired = future_cart.model_copy(update={
+        "deadline": FIXED_NOW - timedelta(seconds=1),
+    })
+    final = expired.model_copy(update={"status": requested_status})
+    monkeypatch.setattr(cart_service, "find_cart", lambda db, cart_id: expired)
+    session.db.rpc.return_value.execute.return_value.data = [
+        final.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(
+        CartUpdate(status=requested_status), cart_id=1, session=session,
+    )
+
+    assert result.status == requested_status
+    assert session.db.rpc.call_args.args[0] == "update_cart_with_rules"
+
+
+def test_expired_active_cart_can_be_closed(monkeypatch, future_cart, session):
+    expired = future_cart.model_copy(update={
+        "deadline": FIXED_NOW - timedelta(seconds=1),
+    })
+    closed = expired.model_copy(update={"status": "Closed"})
+    monkeypatch.setattr(cart_service, "find_cart", lambda db, cart_id: expired)
+    session.db.rpc.return_value.execute.return_value.data = [
+        closed.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(
+        CartUpdate(status="Closed"), cart_id=1, session=session,
+    )
+
+    assert result.status == "Closed"
+    assert session.db.rpc.call_args.args[0] == "update_cart_with_rules"
+
+
+def test_closed_cart_can_be_canceled(monkeypatch, future_cart, session):
+    closed = future_cart.model_copy(update={"status": "Closed"})
+    canceled = closed.model_copy(update={"status": "Canceled"})
+    monkeypatch.setattr(cart_service, "find_cart", lambda db, cart_id: closed)
+    session.db.rpc.return_value.execute.return_value.data = [
+        canceled.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(
+        CartUpdate(status="Canceled"), cart_id=1, session=session,
+    )
+
+    assert result.status == "Canceled"
+    assert session.db.rpc.call_args.args[0] == "update_cart_with_rules"
+
+
 def test_lifecycle_change_must_be_separate_from_detail_update(full_cart, session):
     with pytest.raises(HTTPException) as error:
         cart_service.update_cart(
@@ -295,6 +381,18 @@ def test_delete_rejects_ended_cart(
 
     assert error.value.status_code == 409
     session.db.table.assert_not_called()
+
+
+def test_owner_delete_uses_transactional_delete_or_cancel_rpc(
+    full_cart, session
+):
+    session.db.rpc.return_value.execute.return_value.data = [True]
+
+    assert cart_service.delete_cart(cart_id=full_cart.cartid, session=session) is None
+
+    session.db.rpc.assert_called_once_with(
+        "delete_or_cancel_cart", {"p_cartid": full_cart.cartid}
+    )
 
 # Checks that the service reports a missing cart as not found.
 def test_get_cart_returns_404_when_missing(fake_db):

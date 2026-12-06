@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from ..models.cart import Cart
+from ..models.cart import Cart, MyCartItem
 from datetime import datetime, timezone
 from ..dependencies.auth import AuthSession
 from ..models.cart import CartCreate
@@ -87,6 +87,15 @@ def get_cart_history(session: AuthSession) -> list[Cart]:
         _raise_database_error(error)
 
     return [Cart(**row) for row in rows]
+
+
+def get_my_carts(session: AuthSession) -> list[MyCartItem]:
+    try:
+        rows = cart_repository.get_my_carts(session.db, session.user_id)
+    except (APIError, RequestError) as error:
+        _raise_database_error(error)
+
+    return [MyCartItem(**row) for row in rows]
 
 def find_cart(db: Client, cart_id: int) -> Cart:
     try:

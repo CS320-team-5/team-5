@@ -1,11 +1,10 @@
 import '../styles/signup.css';
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ShoppingBasket } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { authErrorMessage, signIn } from "../services/auth";
 import { safeReturnTo } from "../auth/redirects";
 import "../styles/theme.css";
-import { ShoppingBasket } from "lucide-react";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -56,20 +55,7 @@ export default function LoginPage() {
         <div className="signup-card">
           <h2 className="signup-title">Log In</h2>
 
-          <div className="social-buttons">
-            <button type="button" disabled>
-              Google
-            </button>
-            <button type="button" disabled>
-              Apple
-            </button>
-          </div>
-
-          <div className="divider">
-            <div className="divider-line"></div>
-            <span className="divider-text">OR EMAIL</span>
-            <div className="divider-line"></div>
-          </div>
+          <p className="auth-intro">Sign in to find a cart or coordinate an order with your community.</p>
 
           <form onSubmit={handleLogin}>
             <div className="form-group">
@@ -110,6 +96,12 @@ export default function LoginPage() {
               <ArrowRight size={20} />
             </button>
           </form>
+
+          <p className="password-reset-link">
+            <Link to="/forgot-password" state={{ from: location.state?.from }}>
+              Forgot your password?
+            </Link>
+          </p>
 
           <p className="login-link">
             Don't have an account?

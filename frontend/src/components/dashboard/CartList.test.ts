@@ -2,8 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { test, expect } from 'vitest';
 import { CartList } from './CartList';
-import { FilterList } from './FilterList';
 import { type CartDetails } from '../../types/cart';
+import { MemoryRouter } from 'react-router';
 
 const carts: CartDetails[] = [
   {
@@ -14,7 +14,10 @@ const carts: CartDetails[] = [
     pickupLocation: "Building 4 Mailroom",
     openSpots: 2,
     threshold: 50,
-    curr: 34
+    curr: 34,
+    participantCount: 3,
+    deadline: '2027-01-01T18:00:00Z',
+    status: 'Active',
   },
   {
     id: 'kevin-cart',
@@ -24,54 +27,49 @@ const carts: CartDetails[] = [
     pickupLocation: "Building Lobby Rack",
     openSpots: 1,
     threshold: 30,
-    curr: 28
+    curr: 28,
+    participantCount: 1,
+    deadline: '2027-01-02T18:00:00Z',
+    status: 'Active',
   }
 ];
 
-test('renders each cart owner, store, pickup location, and available spots', () => {
-  const html = renderToStaticMarkup(createElement(CartList, { cartList: carts }));
+test('renders store, pickup, owner, and actual participant information without fake capacity', () => {
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CartList, { cartList: carts, onJoined: () => {} })));
 
   for (const cart of carts) {
     expect(html).toContain(cart.owner);
     expect(html).toContain(cart.store);
     expect(html).toContain(cart.pickupLocation);
   }
-  expect(html).toContain('2 spots open');
-  expect(html).toContain('1 spot open!');
+  expect(html).toContain('3 participants');
+  expect(html).toContain('1 participant');
+  expect(html).not.toContain('spots open');
+  expect(html).not.toContain('spot open');
 });
-
 test('shows different progress for carts with different totals', () => {
-  const html = renderToStaticMarkup(createElement(CartList, { cartList: carts }));
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CartList, { cartList: carts, onJoined: () => {} })));
 
   expect([...html.matchAll(/aria-valuenow="(\d+)"/g)].map(match => match[1])).toEqual(['68', '93']);
   expect(html).toContain('width:68%');
   expect(html).toContain('width:93%');
-  expect(html).toContain('$16 needed');
-  expect(html).toContain('$2 needed');
+  expect(html).toContain('$16.00 to go');
+  expect(html).toContain('$2.00 to go');
 });
 
 test('caps fully funded carts at 100 percent and shows no negative amount needed', () => {
-  const html = renderToStaticMarkup(createElement(CartList, {
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CartList, {
     cartList: [{ ...carts[0], curr: 60 }],
-  }));
+    onJoined: () => {},
+  })));
 
   expect(html).toContain('aria-valuenow="100"');
   expect(html).toContain('width:100%');
-  expect(html).toContain('$0 needed');
+  expect(html).toContain('Minimum reached');
 });
 
 test('renders no cart cards when the cart list is empty', () => {
-  expect(renderToStaticMarkup(createElement(CartList, { cartList: [] }))).toBe('');
-});
-
-test('renders the supplied filter labels as buttons', () => {
-  const filters = ['All Carts', 'Groceries', 'Takeout'];
-  const html = renderToStaticMarkup(createElement(FilterList, { filterList: filters }));
-
-  expect(html.match(/<button\b/g)).toHaveLength(filters.length);
-  for (const filter of filters) expect(html).toContain(filter);
-});
-
-test('renders no filter buttons when the filter list is empty', () => {
-  expect(renderToStaticMarkup(createElement(FilterList, { filterList: [] }))).toBe('');
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CartList, { cartList: [], onJoined: () => {} })));
+  expect(html).toContain('browse-cart-grid');
+  expect(html).not.toContain('cart-cell');
 });

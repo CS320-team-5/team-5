@@ -51,6 +51,21 @@ def test_create_store_builds_insert(db):
     db.table.return_value.select.assert_called_once_with("*")
 
 
+def test_duplicate_branch_returns_clear_conflict(db):
+    db.table.return_value.execute.side_effect = APIError({
+        "code": "23505", "message": "unique constraint violation",
+    })
+
+    with pytest.raises(HTTPException) as error:
+        repository.create_store_record(db, {
+            "enterprisename": " Corner Market ",
+            "address": " 123 Main Street ",
+        })
+
+    assert error.value.status_code == 409
+    assert error.value.detail == "A store branch with this name and address already exists"
+
+
 def test_list_stores_orders_by_id(db):
     assert repository.get_all_store_records(db) == [ROW]
     db.table.return_value.order.assert_called_once_with("storeid")

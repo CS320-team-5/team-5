@@ -1,5 +1,4 @@
 import "../styles/settings.css";
-import "../styles/dashboard.css";
 import Banner from "../components/Banner"
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
@@ -8,9 +7,19 @@ import { authErrorMessage, requestEmailChange, signOut } from "../services/auth"
 import {
   deleteCurrentUser,
   getCurrentUser,
+  getCurrentUserSettings,
   updateCurrentUser,
+  updateCurrentUserSettings,
   type UserProfile,
+  type UserSettings,
 } from "../services/user";
+import { getPersonalStatistics, type PersonalStatistics } from "../services/statistics";
+
+const defaultSettings: UserSettings = {
+  courier_arrival_sms: false,
+  nearby_cart_alerts: false,
+  member_direct_chat_alerts: false,
+};
 
 export default function SettingsPage() {
   const { session, status: authStatus } = useAuth();
@@ -21,6 +30,10 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
+  const [settings, setSettings] = useState<UserSettings>(defaultSettings);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsMessage, setSettingsMessage] = useState("");
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -33,6 +46,7 @@ export default function SettingsPage() {
   const [signingOut, setSigningOut] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [accountError, setAccountError] = useState("");
+  const [statistics, setStatistics] = useState<PersonalStatistics | null>(null);
 
   useEffect(() => {
     if (authStatus === "loading") return;
@@ -45,12 +59,27 @@ export default function SettingsPage() {
     const controller = new AbortController();
     setLoading(true);
     setLoadError("");
-    getCurrentUser(accessToken, controller.signal)
-      .then((profile) => {
+    Promise.all([
+      getCurrentUser(accessToken, controller.signal),
+      getCurrentUserSettings(accessToken, controller.signal),
+    ])
+      .then(async ([profile, savedSettings]) => {
         if (controller.signal.aborted) return;
         setUser(profile);
         setName(profile.name ?? "");
         setLocation(profile.location ?? "");
+        setSettings(savedSettings);
+        try {
+          const personalStatistics = await getPersonalStatistics(
+            accessToken,
+            profile.userid,
+            controller.signal,
+          );
+          if (!controller.signal.aborted) setStatistics(personalStatistics);
+        } catch {
+          // Statistics are supplementary; account settings remain usable if unavailable.
+          if (!controller.signal.aborted) setStatistics(null);
+        }
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -85,6 +114,23 @@ export default function SettingsPage() {
       setProfileError(error instanceof Error ? error.message : "Could not save your profile.");
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function saveSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken || savingSettings) return;
+    setSettingsError("");
+    setSettingsMessage("");
+    try {
+      setSavingSettings(true);
+      const saved = await updateCurrentUserSettings(accessToken, settings);
+      setSettings(saved);
+      setSettingsMessage("Notification preferences saved.");
+    } catch (error) {
+      setSettingsError(error instanceof Error ? error.message : "Could not save notification preferences.");
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -177,14 +223,10 @@ export default function SettingsPage() {
           <p className="verified-label">ACCOUNT PROFILE</p>
           <h1>Account & Settings</h1>
           <p className="settings-subtitle">
-            Manage your neighborhood identity, settlement handles, and cart
-            alerts.
+            Manage your profile, sign-in email, and notification preferences.
           </p>
         </div>
 
-        <div className="status-pill">
-          ● Cart Status: Active in 1 cart
-        </div>
       </div>
 
       <div className="settings-layout">
@@ -197,15 +239,13 @@ export default function SettingsPage() {
             </div>
 
             <div className="profile-section">
-              <div className="profile-avatar">📷</div>
+              <div className="profile-avatar" aria-hidden="true">{name.split(/\s+/).filter(Boolean).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</div>
 
               <div>
                 <h3>{name}</h3>
-                <p>Member since October 2023</p>
+                <p>{currentEmail}</p>
 
-                <div className="address-pill">
-                  {location}
-                </div>
+                {location && <div className="address-pill">Private location · {location}</div>}
               </div>
             </div>
 
@@ -250,6 +290,7 @@ export default function SettingsPage() {
                   onChange={(e) => setEmail(e.target.value)}
                 />
                 <small>Your sign-in email changes only after you confirm the email sent by Supabase.</small>
+                <small className="email-change-note">Email-change verification is still being verified. The email shown above remains the confirmed sign-in address until Supabase completes confirmation.</small>
                 {emailError && <p className="auth-error" role="alert">{emailError}</p>}
                 {emailMessage && <p role="status">{emailMessage}</p>}
                 <button
@@ -290,29 +331,24 @@ export default function SettingsPage() {
 
         {/* RIGHT COLUMN */}
         <div className="settings-column right-column">
-          <section className="settings-card">
-            <div className="card-header">
-              <h2>Stats and Record</h2>
-            </div>
-
-            <div className="stat-card">
-              <span>Total Savings</span>
-              <h3>$148.50</h3>
-            </div>
-
-            <div className="stat-card">
-              <span>Completed Carts</span>
-              <h3>18 carts</h3>
-            </div>
-
-            <div className="stat-card">
-              <span>Average Rating</span>
-              <h3>4.79 / 5</h3>
-            </div>
+          <section className="settings-card personal-statistics" aria-labelledby="personal-statistics-heading">
+            <h2 id="personal-statistics-heading">Your Co-Cart activity</h2>
+            {statistics ? (
+              <>
+                <p className="statistics-context">Based on contributions recorded across your carts.</p>
+                <div className="statistics-grid">
+                  <div className="stat-card"><span>Total contributions</span><h3>${statistics.total_contributions.toFixed(2)}</h3></div>
+                  <div className="stat-card"><span>Average contribution</span><h3>{statistics.average_contribution == null ? "—" : `$${statistics.average_contribution.toFixed(2)}`}</h3></div>
+                  <div className="stat-card"><span>Average rating</span><h3>{statistics.average_rating == null ? "No ratings yet" : `${statistics.average_rating.toFixed(1)} / 5`}</h3></div>
+                </div>
+                <small>Contributions are amounts members recorded for carts; they are not verified spending or savings.</small>
+              </>
+            ) : (
+              <p className="statistics-context">Your personal activity summary is not available right now.</p>
+            )}
           </section>
-
-          <section className="settings-card">
-            <h2>Cart Alerts</h2>
+          <form className="settings-card" onSubmit={saveSettings}>
+            <h2>Notification Preferences</h2>
 
             <div className="toggle-row">
               <div>
@@ -322,7 +358,7 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <input type="checkbox" defaultChecked />
+              <input aria-label="Courier arrival SMS" type="checkbox" checked={settings.courier_arrival_sms} onChange={(event) => setSettings((value) => ({ ...value, courier_arrival_sms: event.target.checked }))} />
             </div>
 
             <div className="toggle-row">
@@ -333,7 +369,7 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <input type="checkbox" defaultChecked />
+              <input aria-label="Nearby carts opened" type="checkbox" checked={settings.nearby_cart_alerts} onChange={(event) => setSettings((value) => ({ ...value, nearby_cart_alerts: event.target.checked }))} />
             </div>
 
             <div className="toggle-row">
@@ -344,9 +380,14 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <input type="checkbox" defaultChecked />
+              <input aria-label="Direct Messages" type="checkbox" checked={settings.member_direct_chat_alerts} onChange={(event) => setSettings((value) => ({ ...value, member_direct_chat_alerts: event.target.checked }))} />
             </div>
-          </section>
+            {settingsError && <p className="auth-error" role="alert">{settingsError}</p>}
+            {settingsMessage && <p role="status">{settingsMessage}</p>}
+            <button className="save-button settings-save-button" type="submit" disabled={savingSettings}>
+              {savingSettings ? "Saving…" : "Save Preferences"}
+            </button>
+          </form>
         </div>
       </div>
     </div>

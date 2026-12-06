@@ -1,4 +1,5 @@
 """Cart access and message ownership checks; DB RLS remains the final gate."""
+from datetime import datetime
 from typing import NoReturn
 from ..models.cart import Cart
 
@@ -7,7 +8,7 @@ from httpx import RequestError
 from postgrest.exceptions import APIError
 
 from ..dependencies.auth import AuthSession
-from ..models.message import Message, MessageCreate, MessageUpdate
+from ..models.message import Message, MessageCreate, MessagePage, MessageUpdate
 from ..repositories import message as repository
 
 
@@ -48,13 +49,34 @@ def _require_messaging_cart(cart: dict) -> None:
         raise HTTPException(409, "Cannot send messages to a completed or canceled cart")
 
 
-def get_cart_messages(session: AuthSession, cart_id: int, limit: int) -> list[Message]:
+def get_cart_messages(
+    session: AuthSession,
+    cart_id: int,
+    limit: int,
+    before_timestamp: datetime | None = None,
+    before_messageid: int | None = None,
+) -> MessagePage:
+    if (before_timestamp is None) != (before_messageid is None):
+        raise HTTPException(422, "Both cursor fields are required")
+    if before_timestamp is not None and before_timestamp.tzinfo is None:
+        raise HTTPException(422, "Cursor timestamp must include a timezone")
     _access_cart(session, cart_id)
     try:
-        rows = repository.list_cart_messages(session.db, cart_id, limit)
+        rows, has_more = repository.list_cart_messages(
+            session.db,
+            cart_id,
+            limit,
+            before_timestamp.isoformat() if before_timestamp else None,
+            before_messageid,
+        )
     except (APIError, RequestError) as error:
         _db_error(error)
-    return [Message.model_validate(row) for row in rows]
+    items = [Message.model_validate(row) for row in rows]
+    cursor = None
+    if has_more and items:
+        oldest = items[0]
+        cursor = {"timestamp": oldest.timestamp, "messageid": oldest.messageid}
+    return MessagePage(items=items, next_cursor=cursor)
 
 
 def create_cart_message(session: AuthSession, cart_id: int, body: MessageCreate) -> Message:

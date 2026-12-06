@@ -27,3 +27,13 @@ class Message(BaseModel):
     userid: int
     messagetext: str
     timestamp: datetime
+
+
+class MessageCursor(BaseModel):
+    timestamp: datetime
+    messageid: int = Field(gt=0)
+
+
+class MessagePage(BaseModel):
+    items: list[Message]
+    next_cursor: MessageCursor | None = None

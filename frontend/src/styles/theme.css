@@ -8,6 +8,13 @@
   --title-font: "Outfit", serif;
   --general-font: "Plus Jakarta Sans", sans-serif;
   --page-bg-color: #F8F9FF;
+  --surface-color: #FFFFFF;
+  --surface-muted: #F1F5F3;
+  --border-color: #DCE5E0;
+  --muted-text-color: #64736B;
+  --focus-ring: 0 0 0 3px rgba(0, 133, 91, .22);
+  --card-radius: 16px;
+  --card-shadow: 0 8px 24px rgba(11, 28, 48, .07);
 }
 
 /* rule for page background/general details */

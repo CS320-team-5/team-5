@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { beforeEach, afterEach, test, expect, vi } from 'vitest'
@@ -8,12 +8,18 @@ import * as api from '../services/message'
 
 vi.mock('../services/message', () => ({
   confirmCartPayment: vi.fn(),
+  deleteMyCart: vi.fn(),
+  deleteCartMessage: vi.fn(),
   getMyProfile: vi.fn(),
   getMyMessageCarts: vi.fn(),
   getCartMembers: vi.fn(),
   getCartMessages: vi.fn(),
   getPublicUser: vi.fn(),
+  joinMyCart: vi.fn(),
+  leaveMyCart: vi.fn(),
   sendCartMessage: vi.fn(),
+  updateCartMessage: vi.fn(),
+  updateMyCartStatus: vi.fn(),
   updateMyContribution: vi.fn(),
 }))
 
@@ -35,12 +41,19 @@ const participant = {
   userid: 7,
   status: 'Active',
   amountcontributed: '5.00',
+  paymentconfirmed: false,
 }
+
+const member = (cartRow, participantRow = participant) => ({
+  cart: cartRow,
+  relationship: cartRow.owneruserid === 7 ? 'owner' : 'participant',
+  my_participation: { ...participantRow, cartid: cartRow.cartid },
+})
 
 beforeEach(() => {
   vi.resetAllMocks()
   api.getMyProfile.mockResolvedValue({ userid: 7, name: 'Test User' })
-  api.getMyMessageCarts.mockResolvedValue([cart])
+  api.getMyMessageCarts.mockResolvedValue([member(cart)])
   api.getCartMembers.mockResolvedValue([participant])
   api.getCartMessages.mockResolvedValue([])
 })
@@ -66,8 +79,8 @@ async function saveSixDollars() {
 test('saves the contribution and updates the total', async () => {
   api.updateMyContribution.mockResolvedValue({...participant, amountcontributed: '6.00',})
   api.getMyMessageCarts
-    .mockResolvedValue([{ ...cart, currentamount: '6.00' }])
-    .mockResolvedValueOnce([cart])
+    .mockResolvedValue([member({ ...cart, currentamount: '6.00' }, { ...participant, amountcontributed: '6.00' })])
+    .mockResolvedValueOnce([member(cart)])
   await saveSixDollars()
   expect(await screen.findByText('$6.00')).toBeTruthy()
   expect(api.updateMyContribution).toHaveBeenCalledWith(10, '6.00')
@@ -109,7 +122,7 @@ test('removes server-deleted messages while retaining failed optimistic messages
 test('keeps contribution feedback with the cart that started the save', async () => {
   const otherCart = { ...cart, cartid: 11, owneruserid: 7 }
   const otherParticipant = { ...participant, cartid: 11 }
-  api.getMyMessageCarts.mockResolvedValue([cart, otherCart])
+  api.getMyMessageCarts.mockResolvedValue([member(cart), member(otherCart, { ...participant, cartid: 11 })])
   api.getCartMembers.mockImplementation(id => Promise.resolve([
     id === 11 ? otherParticipant : participant,
   ]))
@@ -174,7 +187,7 @@ test('refreshes the cart list periodically', async () => {
 
 test('keeps the submitted and newly typed drafts with their cart after a deferred send', async () => {
   const otherCart = { ...cart, cartid: 11, owneruserid: 7 }
-  api.getMyMessageCarts.mockResolvedValue([cart, otherCart])
+  api.getMyMessageCarts.mockResolvedValue([member(cart), member(otherCart, { ...participant, cartid: 11 })])
   api.getCartMembers.mockImplementation(id => Promise.resolve([
     { ...participant, cartid: id },
   ]))
@@ -257,8 +270,11 @@ test('a participant refresh started before a contribution save cannot overwrite 
     paymentconfirmed: false,
   })
   api.getMyMessageCarts
-    .mockResolvedValueOnce([cart])
-    .mockResolvedValue([{ ...cart, currentamount: '6.00' }])
+    .mockResolvedValueOnce([member(cart)])
+    .mockResolvedValue([member(
+      { ...cart, currentamount: '6.00' },
+      { ...participant, amountcontributed: '6.00', paymentconfirmed: false },
+    )])
   vi.useFakeTimers()
   render(
     <MemoryRouter initialEntries={['/messages/10']}>
@@ -269,7 +285,7 @@ test('a participant refresh started before a contribution save cannot overwrite 
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     await Promise.resolve(); await Promise.resolve()
   })
-  expect(screen.getByText('Paid')).toBeTruthy()
+  expect(screen.getByText('Payment confirmed')).toBeTruthy()
 
   await act(async () => {
     vi.advanceTimersByTime(5000)
@@ -283,13 +299,15 @@ test('a participant refresh started before a contribution save cannot overwrite 
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     await Promise.resolve(); await Promise.resolve()
   })
-  expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
+  expect(api.updateMyContribution).toHaveBeenCalledWith(10, '6.00')
+  vi.useRealTimers()
+  await waitFor(() => expect(screen.getByLabelText('Your contribution').value).toBe('6.00'))
   expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
 
   await act(async () => finishStaleRefresh([staleParticipant]))
-  expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
+  await waitFor(() => expect(screen.getByLabelText('Your contribution').value).toBe('6.00'))
   expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
-  expect(screen.queryByText('Paid')).toBeNull()
+  expect(screen.queryByText('Payment confirmed')).toBeNull()
 })
 
 test('a participant refresh started before payment confirmation cannot overwrite its response', async () => {
@@ -324,10 +342,116 @@ test('a participant refresh started before payment confirmation cannot overwrite
   await act(async () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
   })
-  expect(screen.getByText('Paid')).toBeTruthy()
+  expect(screen.getByText('Payment confirmed')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
 
   await act(async () => finishStaleRefresh([unpaidParticipant]))
-  expect(screen.getByText('Paid')).toBeTruthy()
+  expect(screen.getByText('Payment confirmed')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
+})
+
+test('loads older message pages without replacing the current page or scrolling', async () => {
+  const newer = { messageid: 50, cartid: 10, userid: 8, messagetext: 'Newest page', timestamp: '2026-12-02T00:00:00Z' }
+  const older = { messageid: 12, cartid: 10, userid: 8, messagetext: 'Earlier page', timestamp: '2026-12-01T00:00:00Z' }
+  api.getCartMessages
+    .mockResolvedValueOnce({ items: [newer], next_cursor: { timestamp: older.timestamp, messageid: older.messageid } })
+    .mockResolvedValueOnce({ items: [older], next_cursor: null })
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  const user = userEvent.setup()
+  expect(await screen.findByText('Newest page')).toBeTruthy()
+  const log = screen.getByRole('log')
+  let scrollTop = 0
+  const setScrollTop = vi.fn(value => { scrollTop = value })
+  Object.defineProperty(log, 'scrollTop', { configurable: true, get: () => scrollTop, set: setScrollTop })
+  setScrollTop.mockClear()
+  await user.click(screen.getByRole('button', { name: 'Load earlier messages' }))
+  expect(await screen.findByText('Earlier page')).toBeTruthy()
+  expect(screen.getByText('Newest page')).toBeTruthy()
+  expect(setScrollTop).not.toHaveBeenCalled()
+})
+
+test('an inactive owner keeps roster access but does not poll the conversation', async () => {
+  api.getMyMessageCarts.mockResolvedValueOnce([{
+    cart: { ...cart, status: 'Canceled' },
+    relationship: 'owner',
+    my_participation: { ...participant, status: 'Inactive' },
+  }])
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  expect(await screen.findByText(/only active participants can access its conversation/i)).toBeTruthy()
+  expect(await screen.findByText("Who's in this cart")).toBeTruthy()
+  expect(api.getCartMembers).toHaveBeenCalledWith(10)
+  expect(api.getCartMessages).not.toHaveBeenCalled()
+})
+
+test('expired active carts retain completion and cancellation actions', async () => {
+  const expired = { ...cart, deadline: '2020-01-01T00:00:00Z' }
+  api.getMyMessageCarts
+    .mockResolvedValueOnce([member(expired)])
+    .mockResolvedValueOnce([member({ ...expired, status: 'Completed' })])
+  api.updateMyCartStatus.mockResolvedValue({ ...expired, status: 'Completed' })
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  expect(await screen.findByText('Expired · History')).toBeTruthy()
+  expect(screen.getByText(/deadline has passed.*contributions and new members are disabled/i)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Mark completed' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Cancel cart' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Close cart' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Delete cart if eligible' })).toBeNull()
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Mark completed' }))
+  expect(api.updateMyCartStatus).toHaveBeenCalledWith(10, 'Completed')
+})
+
+test('contribution updates and payment confirmation cannot overlap', async () => {
+  let finishSave
+  api.updateMyContribution.mockReturnValue(new Promise(resolve => { finishSave = resolve }))
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  fireEvent.change(await screen.findByLabelText('Your contribution'), { target: { value: '6.00' } })
+  await user.click(screen.getByRole('button', { name: 'Save contribution' }))
+  expect(screen.getByRole('button', { name: 'Confirm Payment' }).disabled).toBe(true)
+  expect(api.confirmCartPayment).not.toHaveBeenCalled()
+  await act(async () => finishSave({ ...participant, amountcontributed: '6.00', paymentconfirmed: false }))
+})
+
+test('own persisted messages can be edited and deleted, while others remain read-only', async () => {
+  const ownMessage = { messageid: 88, cartid: 10, userid: 7, messagetext: 'My note', timestamp: '2026-12-01T00:00:00Z' }
+  const otherMessage = { messageid: 89, cartid: 10, userid: 8, messagetext: 'Their note', timestamp: '2026-12-01T00:00:01Z' }
+  api.getCartMessages.mockResolvedValueOnce({ items: [ownMessage, otherMessage], next_cursor: null })
+  api.updateCartMessage.mockResolvedValue({ ...ownMessage, messagetext: 'Edited note' })
+  api.deleteCartMessage.mockResolvedValue(null)
+  vi.stubGlobal('confirm', vi.fn(() => true))
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+  expect(await screen.findByText('My note')).toBeTruthy()
+  const ownBubble = screen.getByText('My note').closest('.chat-message')
+  const otherBubble = screen.getByText('Their note').closest('.chat-message')
+  expect(ownBubble.querySelectorAll('button')).toHaveLength(2)
+  expect(otherBubble.querySelectorAll('button')).toHaveLength(0)
+  await user.click(within(ownBubble).getByRole('button', { name: 'Edit' }))
+  await user.clear(screen.getByRole('textbox', { name: 'Edit message' }))
+  await user.type(screen.getByRole('textbox', { name: 'Edit message' }), 'Edited note')
+  await user.click(within(ownBubble).getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Edited note')).toBeTruthy()
+  await user.click(within(ownBubble).getByRole('button', { name: 'Delete' }))
+  expect(api.deleteCartMessage).toHaveBeenCalledWith(88)
+  expect(screen.queryByText('Edited note')).toBeNull()
 })

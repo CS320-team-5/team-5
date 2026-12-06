@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="CoCart">
+  <rect width="48" height="48" rx="14" fill="#00855B"/>
+  <path d="M13 17h22l-2.2 18H15.2L13 17Z" fill="none" stroke="#fff" stroke-linejoin="round" stroke-width="2.5"/>
+  <path d="m18 17 2-5m10 5-2-5M19 23v7m10-7v7" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="2.5"/>
+</svg>

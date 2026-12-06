@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import SettingsPage from './SettingsPage'
-import { deleteCurrentUser, getCurrentUser, updateCurrentUser } from '../services/user'
+import { deleteCurrentUser, getCurrentUser, getCurrentUserSettings, updateCurrentUser, updateCurrentUserSettings } from '../services/user'
 import { requestEmailChange, signOut } from '../services/auth'
+import { getPersonalStatistics } from '../services/statistics'
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
@@ -20,15 +21,19 @@ vi.mock('../components/Banner', () => ({ default: () => <header>Banner</header> 
 vi.mock('../services/user', () => ({
   deleteCurrentUser: vi.fn(),
   getCurrentUser: vi.fn(),
+  getCurrentUserSettings: vi.fn(),
   updateCurrentUser: vi.fn(),
+  updateCurrentUserSettings: vi.fn(),
 }))
 vi.mock('../services/auth', () => ({
   authErrorMessage: vi.fn(),
   requestEmailChange: vi.fn(),
   signOut: vi.fn(),
 }))
+vi.mock('../services/statistics', () => ({ getPersonalStatistics: vi.fn() }))
 
 const profile = { userid: 4, name: 'Casey Example', location: 'Private test location' }
+const preferences = { courier_arrival_sms: true, nearby_cart_alerts: false, member_direct_chat_alerts: true }
 
 function renderSettings() {
   return render(
@@ -44,7 +49,10 @@ function renderSettings() {
 beforeEach(() => {
   vi.resetAllMocks()
   getCurrentUser.mockResolvedValue(profile)
+  getCurrentUserSettings.mockResolvedValue(preferences)
+  getPersonalStatistics.mockResolvedValue({ user_id: 4, total_contributions: 31, average_contribution: 10.33, average_rating: 4.5 })
   updateCurrentUser.mockResolvedValue(profile)
+  updateCurrentUserSettings.mockResolvedValue(preferences)
   signOut.mockResolvedValue(undefined)
   requestEmailChange.mockResolvedValue(undefined)
   deleteCurrentUser.mockResolvedValue(undefined)
@@ -60,7 +68,10 @@ test('loads and saves only the signed-in profile fields through the API', async 
   renderSettings()
   await screen.findByRole('heading', { name: 'Account & Settings' })
   expect(getCurrentUser).toHaveBeenCalledWith('test-token', expect.any(AbortSignal))
+  expect(getCurrentUserSettings).toHaveBeenCalledWith('test-token', expect.any(AbortSignal))
   expect(screen.getByLabelText('Private Location').value).toBe('Private test location')
+  expect(screen.getByLabelText('Courier arrival SMS').checked).toBe(true)
+  expect(screen.getByLabelText('Nearby carts opened').checked).toBe(false)
 
   await user.clear(screen.getByLabelText('Full Name'))
   await user.type(screen.getByLabelText('Full Name'), 'Casey Updated')
@@ -71,6 +82,58 @@ test('loads and saves only the signed-in profile fields through the API', async 
     location: 'Private test location',
   })
   expect(await screen.findByText('Profile changes saved.')).toBeTruthy()
+})
+
+test('saves the three loaded notification preferences and reports success', async () => {
+  const user = userEvent.setup()
+  renderSettings()
+  await screen.findByRole('heading', { name: 'Account & Settings' })
+  await user.click(screen.getByLabelText('Nearby carts opened'))
+  await user.click(screen.getByRole('button', { name: 'Save Preferences' }))
+  expect(updateCurrentUserSettings).toHaveBeenCalledWith('test-token', {
+    courier_arrival_sms: true,
+    nearby_cart_alerts: true,
+    member_direct_chat_alerts: true,
+  })
+  expect(await screen.findByText('Notification preferences saved.')).toBeTruthy()
+})
+
+test('reports preference save failures without losing the current choices', async () => {
+  updateCurrentUserSettings.mockRejectedValue(new Error('Settings unavailable'))
+  const user = userEvent.setup()
+  renderSettings()
+  await screen.findByRole('heading', { name: 'Account & Settings' })
+  await user.click(screen.getByLabelText('Nearby carts opened'))
+  await user.click(screen.getByRole('button', { name: 'Save Preferences' }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Settings unavailable')
+  expect(screen.getByLabelText('Nearby carts opened').checked).toBe(true)
+})
+
+test('loads actual self-only statistics and labels contribution data accurately', async () => {
+  renderSettings()
+  await screen.findByRole('heading', { name: 'Account & Settings' })
+  expect(getPersonalStatistics).toHaveBeenCalledWith('test-token', 4, expect.any(AbortSignal))
+  expect(screen.getByText('Total contributions')).toBeTruthy()
+  expect(screen.getByText('$31.00')).toBeTruthy()
+  expect(screen.getByText(/not verified spending or savings/)).toBeTruthy()
+  expect(screen.queryByText('Member since October 2023')).toBeNull()
+})
+
+test('keeps Settings usable when personal statistics are unavailable', async () => {
+  getPersonalStatistics.mockRejectedValue(new Error('Unavailable'))
+  renderSettings()
+  await screen.findByRole('heading', { name: 'Account & Settings' })
+  expect(await screen.findByText('Your personal activity summary is not available right now.')).toBeTruthy()
+  expect(screen.getByLabelText('Private Location').value).toBe('Private test location')
+})
+
+test('does not crash when the statistics service reports a malformed successful response as unavailable', async () => {
+  getPersonalStatistics.mockResolvedValue(null)
+  renderSettings()
+  await screen.findByRole('heading', { name: 'Account & Settings' })
+  expect(await screen.findByText('Your personal activity summary is not available right now.')).toBeTruthy()
+  expect(screen.getByLabelText('Private Location').value).toBe('Private test location')
+  expect(screen.queryByText('$NaN')).toBeNull()
 })
 
 test('requests sign-in email changes through Supabase Auth', async () => {
@@ -86,6 +149,7 @@ test('requests sign-in email changes through Supabase Auth', async () => {
     expect.stringContaining('/auth/callback?returnTo=%2Fsettings'),
   )
   expect(await screen.findByText(/Your sign-in email stays the same until confirmation/)).toBeTruthy()
+  expect(screen.getByText(/Email-change verification is still being verified/)).toBeTruthy()
 })
 
 test('signs out and navigates home', async () => {

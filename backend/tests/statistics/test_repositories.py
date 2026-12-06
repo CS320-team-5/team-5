@@ -9,7 +9,7 @@ from app.repositories import statistics_repository as repo
 def fake_db():
     client = MagicMock()
     query = client.table.return_value
-    for method in ("select", "eq", "gt"):
+    for method in ("select", "eq", "gt", "in_"):
         getattr(query, method).return_value = query
     query.execute.return_value.data = [{"test": True}]
     return client, query
@@ -30,7 +30,11 @@ def test_fetch_entire_table(fake_db, function, table):
     response = getattr(repo, function)(client)
     assert response.data == [{"test": True}]
     client.table.assert_called_once_with(table)
-    query.select.assert_called_once_with("*")
+    expected = {
+        "get_cart_participants_table": "cartid,userid,status,amountcontributed",
+        "get_review_table": "reviewid,targetuserid,rating",
+    }.get(function, "*")
+    query.select.assert_called_once_with(expected)
 
 
 @pytest.mark.parametrize(
@@ -53,6 +57,34 @@ def test_repository_filters(fake_db, function, kwargs, column, value):
     client, query = fake_db
     assert getattr(repo, function)(client, **kwargs).data == [{"test": True}]
     query.eq.assert_any_call(column, value)
+
+
+def test_participant_repository_selects_only_statistics_fields(fake_db):
+    client, query = fake_db
+    repo.get_cart_participants_table(client, user_id=5)
+    query.select.assert_called_once_with("cartid,userid,status,amountcontributed")
+
+
+def test_review_repository_selects_only_aggregate_fields(fake_db):
+    client, query = fake_db
+    repo.get_review_table(client, target_user_id=5)
+    query.select.assert_called_once_with("reviewid,targetuserid,rating")
+
+
+def test_participation_summary_counts_own_rows_and_completed_carts(fake_db):
+    client, query = fake_db
+    responses = [
+        [{"cartid": 7}, {"cartid": 8}, {"cartid": 8}],
+        [{"cartid": 7, "status": "Completed"}, {"cartid": 8, "status": "Active"}],
+    ]
+    query.execute.side_effect = [
+        type("Response", (), {"data": rows})() for rows in responses
+    ]
+    assert repo.get_user_participation_summary(client, 5) == (2, 1)
+    assert client.table.call_args_list[0].args == ("cartparticipant",)
+    assert client.table.call_args_list[1].args == ("cart",)
+    assert query.in_.call_args.args[0] == "cartid"
+    assert set(query.in_.call_args.args[1]) == {7, 8}
 
 
 def test_cart_query_filters_active_deadline_and_store(fake_db):

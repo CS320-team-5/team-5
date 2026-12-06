@@ -1,0 +1,112 @@
+.public-profile-page {
+  width: min(100% - 2rem, 780px);
+  margin: 2rem auto 3rem;
+  color: var(--general-text-color, #3d4a42);
+  font-family: var(--general-font, sans-serif);
+}
+
+.public-profile-header,
+.profile-reviews,
+.profile-write-review {
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--border-color, #dce5e0);
+  border-radius: var(--card-radius, 16px);
+  background: var(--surface-color, #fff);
+  box-shadow: var(--card-shadow, 0 8px 24px rgb(11 28 48 / 7%));
+}
+
+.public-profile-header h1 {
+  margin: .35rem 0;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+  font-family: var(--title-font, sans-serif);
+  color: var(--title-text-color, #0b1c30);
+}
+
+.profile-back-link,
+.review-author-link {
+  color: var(--primary-green, #00855b);
+  text-decoration: none;
+}
+
+.profile-back-link:hover,
+.review-author-link:hover { text-decoration: underline; }
+
+.profile-eyebrow {
+  margin: 1.25rem 0 0;
+  color: var(--primary-color, #28734c);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.profile-rating-summary { margin-bottom: 0; color: var(--muted-text-color, #64736b); }
+.profile-reviews h2, .profile-write-review h2 { margin-top: 0; }
+.profile-reviews h2, .profile-write-review h2 { font-family: var(--title-font, sans-serif); color: var(--title-text-color, #0b1c30); }
+.profile-empty { color: var(--muted-text-color, #64736b); }
+.profile-review-list { display: grid; gap: .8rem; padding: 0; list-style: none; }
+
+.profile-review-card {
+  padding: 1rem;
+  border: 1px solid var(--border-color, #dce5df);
+  border-radius: 12px;
+}
+
+.profile-review-topline { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.profile-stars { display: inline-flex; align-items: center; gap: .4rem; color: #a66d12; white-space: nowrap; }
+.profile-rating-text { color: var(--muted-text-color, #64736b); font-size: .8rem; }
+.profile-review-card p { white-space: pre-wrap; }
+.profile-review-card time { color: var(--muted-text-color, #64736b); font-size: .85rem; }
+.profile-write-review form { display: grid; gap: .55rem; }
+.profile-write-review label { font-weight: 600; }
+.profile-write-review label span { color: var(--muted-text-color, #64736b); font-size: .85rem; font-weight: 400; }
+.profile-write-review select, .profile-write-review textarea {
+  width: 100%;
+  padding: .7rem;
+  border: 1px solid #b9c8be;
+  border-radius: 8px;
+  font: inherit;
+}
+.profile-write-review select:focus-visible, .profile-write-review textarea:focus-visible,
+.profile-own-review-actions button:focus-visible, .profile-sign-in-prompt a:focus-visible,
+.profile-back-link:focus-visible, .review-author-link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring, 0 0 0 3px rgb(0 133 91 / 22%));
+}
+.profile-character-count { justify-self: end; color: var(--muted-text-color, #64736b); font-size: .8rem; }
+.profile-own-review-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; }
+.profile-own-review-actions button {
+  padding: .65rem 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary-green, #00855b);
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-own-review-actions button:disabled { cursor: wait; opacity: .65; }
+.profile-own-review-actions .profile-secondary-button { background: #edf1ee; color: #28342d; }
+.profile-own-review-actions button:hover { background: var(--secondary-green, #006947); }
+.profile-error { color: var(--warning-text-color, #b5260b); }
+.profile-notice { color: var(--secondary-green, #006947); }
+.profile-self-note, .profile-identity-note { color: var(--muted-text-color, #64736b); }
+.profile-sign-in-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border-color, #dce5e0);
+  border-radius: 12px;
+  background: var(--surface-muted, #f1f5f3);
+}
+.profile-sign-in-prompt p { margin: 0; }
+.profile-sign-in-prompt a { color: var(--secondary-green, #006947); font-weight: 700; }
+
+@media (max-width: 560px) {
+  .public-profile-page { width: min(100% - 1rem, 780px); margin: 1rem auto; }
+  .public-profile-header, .profile-reviews, .profile-write-review { padding: 1rem; }
+  .profile-review-topline { align-items: flex-start; flex-direction: column; gap: .35rem; }
+  .profile-sign-in-prompt { align-items: flex-start; flex-direction: column; }
+}

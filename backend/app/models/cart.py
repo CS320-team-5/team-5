@@ -2,6 +2,8 @@ from decimal import Decimal
 from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from .cartparticipant import CartParticipantWithPayment
+
 
 
 
@@ -62,3 +64,13 @@ class Cart(CartBase):
     max_cart_participants: int | None = None
     created_at: AwareDatetime | None = None
     currentamount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2,)
+
+
+class MyCartItem(BaseModel):
+    """A cart owned by or previously joined by the authenticated user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cart: Cart
+    relationship: Literal["owner", "participant"]
+    my_participation: CartParticipantWithPayment | None = None

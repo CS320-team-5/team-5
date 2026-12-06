@@ -161,11 +161,25 @@ def total_contributions_at_store(db: Client, store_id: int) -> float:
 
 
 def get_user_statistics(db: Client, user_id: int) -> StatisticsUserResponse:
+    try:
+        participation_count, completed_count = repository.get_user_participation_summary(
+            db, user_id
+        )
+        review_rows = to_dataframe(
+            repository.get_review_table(db, target_user_id=user_id)
+        )
+        review_count = int(review_rows["reviewid"].nunique()) if not review_rows.empty else 0
+    except Exception as error:
+        error_handler(error)
+
     return StatisticsUserResponse(
         user_id=user_id,
         total_contributions=total_contributions_by_user(db, user_id),
         average_contribution=average_contribution_by_user(db, user_id),
         average_rating=avg_rating_of_a_user(db, user_id),
+        reviews_received=review_count,
+        carts_participated=participation_count,
+        completed_carts=completed_count,
     )
 
 

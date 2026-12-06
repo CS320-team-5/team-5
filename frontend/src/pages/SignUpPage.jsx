@@ -110,20 +110,7 @@ export default function SignUpPage() {
             Combine online orders with local people to reduce/eliminate delivery fees.
           </p>
 
-          <div className="social-buttons">
-            <button>Google</button>
-            <button>Apple</button>
-          </div>
-
-          <div className="divider">
-            <div className="divider-line"></div>
-
-            <span className="divider-text">
-              OR EMAIL
-            </span>
-
-            <div className="divider-line"></div>
-          </div>
+          <p className="auth-intro">Create an account to join and organize shared orders.</p>
 
           <form onSubmit={handleSignUp}>
           <div className="form-group">

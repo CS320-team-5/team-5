@@ -1,127 +1,103 @@
-import { type CartDetails } from '../../types/cart';
-import { UserRoundPlus } from "lucide-react";
-import { useState, type FormEvent } from 'react';
-import { joinCart } from '../../services/cart';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { MapPin, Star, UserRoundPlus } from 'lucide-react';
+import JoinCartDialog, { type JoinedParticipant } from '../cart/JoinCartDialog';
+import type { CartDetails } from '../../types/cart';
 
-/** Render the current cart data as cards. */
+function money(value: number) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+}
+
+function deadlineLabel(value?: string) {
+  if (!value) return 'Deadline not set';
+  const deadline = new Date(value);
+  if (Number.isNaN(deadline.getTime())) return 'Deadline unavailable';
+  const remaining = deadline.getTime() - Date.now();
+  if (remaining <= 0) return 'Deadline passed';
+  const minutes = Math.ceil(remaining / 60_000);
+  if (minutes < 60) return `Ends in ${minutes} min`;
+  if (minutes < 24 * 60) return `Ends in ${Math.floor(minutes / 60)} hr`;
+  return `Ends ${deadline.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+}
+
+function storeTypeLabel(value?: string) {
+  if (!value) return '';
+  return value === 'etc' ? 'Other' : value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/** Public, active cart cards with membership-aware navigation and joining. */
 export function CartList({
   cartList,
   onJoined,
 }: {
   cartList: CartDetails[];
-  onJoined: (cartId: React.Key, amount: number) => void;
+  onJoined: (cartId: number, participant: JoinedParticipant) => void;
 }) {
   const [selectedCart, setSelectedCart] = useState<CartDetails | null>(null);
-  const [amount, setAmount] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [joinedCarts, setJoinedCarts] = useState<Set<React.Key>>(() => new Set());
+  const navigate = useNavigate();
 
-  async function submitJoin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedCart || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const value = Number(amount);
-      await joinCart(Number(selectedCart.id), value.toFixed(2));
-      setJoinedCarts((current) => new Set(current).add(selectedCart.id));
-      onJoined(selectedCart.id, value);
-      setSelectedCart(null);
-      setAmount('');
-    } catch (joinError) {
-      setError(joinError instanceof Error ? joinError.message : 'Could not join the cart.');
-    } finally {
-      setSaving(false);
-    }
-  }
+  return <div className="browse-cart-grid">
+    {cartList.map((cart) => {
+      const percentage = cart.threshold > 0 ? Math.min(Math.floor(cart.curr / cart.threshold * 100), 100) : 0;
+      const amountNeeded = Math.max(cart.threshold - cart.curr, 0);
+      const isMember = cart.membership === 'owner' || cart.membership === 'active' || cart.isMember;
+      const initials = cart.owner.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
+      return <article className="cart-cell" key={cart.id}>
+        <div className="browse-card-topline">
+          <span className="browse-status"><span aria-hidden="true" className="browse-status-dot" />{cart.status ?? 'Active'}</span>
+          {cart.storeType && <span className="browse-type">{storeTypeLabel(cart.storeType)}</span>}
+        </div>
 
-  return cartList.map(cartDetails => {
-    // initials used in icon for owner account of each cart entry
-    const initials = cartDetails.owner.split(' ').reduce((acc, e) => acc + e.charAt(0), '');
-    // use this to make "spots" plural or singular in cart entry and also to make text red if true
-    const oneSpotLeft = cartDetails.openSpots === 1;
-    // use this to make text for time red if at most 15 m left
-    const nearDeadline = cartDetails.timeLeft <= 15;
-    // finally, use this to set the width of the progress bar
-    const percentage = Math.min(Math.floor(cartDetails.curr / cartDetails.threshold * 100), 100);
-    const amountNeeded = Math.max(cartDetails.threshold - cartDetails.curr, 0);
-    return (
-      <div className="cart-cell" key={cartDetails.id}>
-        <div className="details-row">
-          <div className="other-account-pill">
-            <div className="other-account-initials">{initials}</div>
-              {cartDetails.owner}
+        <div className="browse-card-title-row">
+          <div className="browse-card-title-group">
+            <h2 className="store-title">{cart.store}</h2>
+            {cart.storeAddress && <p className="browse-store-address">{cart.storeAddress}</p>}
           </div>
-          <div className="timer-pill" style={nearDeadline ? {color: "#B5260B"} : undefined}>
-            {cartDetails.timeLeft}m left
+          <span className="timer-pill">{deadlineLabel(cart.deadline)}</span>
+        </div>
+
+        <p className="browse-pickup"><MapPin size={16} aria-hidden="true" /><span>{cart.pickupLocation || 'Pickup details to be arranged'}</span></p>
+        {cart.notes && <p className="browse-cart-notes">{cart.notes}</p>}
+
+        <div className="browse-owner-row">
+          {cart.ownerId ? <Link className="other-account-pill" to={`/users/${cart.ownerId}`}>
+            <span className="other-account-initials" aria-hidden="true">{initials}</span>
+            <span className="browse-owner-name">{cart.owner}</span>
+          </Link> : <span className="other-account-pill">
+            <span className="other-account-initials" aria-hidden="true">{initials}</span>
+            <span className="browse-owner-name">{cart.owner}</span>
+          </span>}
+          <span className="browse-rating" aria-label={cart.ownerAverageRating == null
+            ? 'No owner rating yet'
+            : `${cart.ownerAverageRating.toFixed(1)} out of 5, ${cart.ownerReviewCount ?? 0} reviews`}>
+            <Star size={15} aria-hidden="true" fill={cart.ownerAverageRating == null ? 'none' : 'currentColor'} />
+            {cart.ownerAverageRating == null ? 'New member' : <>{cart.ownerAverageRating.toFixed(1)} <span>({cart.ownerReviewCount ?? 0})</span></>}
+          </span>
+        </div>
+
+        <div className="browse-progress-block">
+          <div className="browse-progress-labels">
+            <span>{money(cart.curr)} of {money(cart.threshold)} minimum</span>
+            <strong>{amountNeeded > 0 ? `${money(amountNeeded)} to go` : 'Minimum reached'}</strong>
+          </div>
+          <div className="progress-track" role="progressbar" aria-label={`${cart.store} minimum order progress`}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage}>
+            <div className="progress-fill" style={{ width: `${percentage}%` }} />
+          </div>
+          <div className="browse-card-meta">
+            <span><UserRoundPlus size={15} aria-hidden="true" />{cart.participantCount ?? 0} {(cart.participantCount ?? 0) === 1 ? 'participant' : 'participants'}</span>
+            {cart.distanceKm != null && Number.isFinite(cart.distanceKm) && <span>{cart.distanceKm < 1 ? `${Math.round(cart.distanceKm * 1000)} m` : `${cart.distanceKm.toFixed(1)} km`} away</span>}
           </div>
         </div>
-        <div className="details-row">
-          <div>
-            <div className="store-title">{cartDetails.store}</div>
-            <div className="info-text small-font">{cartDetails.pickupLocation}</div>
-          </div>
-          <div className="spots-left-text" style={oneSpotLeft ? {color: "#B5260B"} : undefined}>
-            {cartDetails.openSpots} {!oneSpotLeft ? "spots open" : "spot open!"}
-          </div>
-        </div>
-        <div className="status-cell">
-          <div className="status-row">
-            <div>${cartDetails.curr} of ${cartDetails.threshold} target</div>
-            <div style={{color: "#B5260B", fontWeight: 700}}>${amountNeeded} needed</div>
-          </div>
-          <div
-            className="progress-track"
-            role="progressbar"
-            aria-label={`${cartDetails.store} delivery minimum`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percentage}
-          >
-            <div className="progress-fill" style={{ width: `${percentage}%` }}></div>
-          </div>
-        </div>
-        <button
-          className="join-button"
-          type="button"
-          disabled={joinedCarts.has(cartDetails.id)}
-          onClick={() => {
-            setAmount('');
-            setError(null);
-            setSelectedCart(cartDetails);
-          }}
-        >
-          <UserRoundPlus size={14} strokeWidth={3}/>
-          {joinedCarts.has(cartDetails.id) ? 'Joined' : 'Join Cart'}
+
+        <button className="join-button" type="button" onClick={() => {
+          if (isMember) navigate(`/messages/${cart.id}`);
+          else setSelectedCart(cart);
+        }}>
+          {isMember ? 'Open Cart' : <><UserRoundPlus size={16} aria-hidden="true" />{cart.hasParticipated || cart.membership === 'former' ? 'Rejoin Cart' : 'Join Cart'}</>}
         </button>
-      </div>
-    );
-  }).concat(selectedCart ? [
-    <div className="join-dialog-backdrop" key="join-dialog">
-      <section className="join-dialog" role="dialog" aria-modal="true" aria-labelledby="join-dialog-title">
-        <h2 id="join-dialog-title">Join {selectedCart.store}</h2>
-        <p>Enter a positive contribution amount.</p>
-        <form onSubmit={submitJoin}>
-          <label htmlFor="join-contribution">Your contribution ($)</label>
-          <input
-            id="join-contribution"
-            type="number"
-            min="0.01"
-            max="99999999.99"
-            step="0.01"
-            required
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-          />
-          {error && <p role="alert">{error}</p>}
-          <div className="join-dialog-actions">
-            <button type="button" disabled={saving} onClick={() => setSelectedCart(null)}>Cancel</button>
-            <button type="submit" disabled={saving}>{saving ? 'Joining…' : 'Confirm join'}</button>
-          </div>
-        </form>
-      </section>
-    </div>,
-  ] : []);
+      </article>;
+    })}
+    {selectedCart && <JoinCartDialog cart={selectedCart} onClose={() => setSelectedCart(null)} onJoined={onJoined} />}
+  </div>;
 }
-

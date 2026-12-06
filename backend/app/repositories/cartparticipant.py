@@ -20,7 +20,7 @@ def find_participant(
 
     return rows[0] if rows else None
 
-#Get the active participants in one cart.
+#Get the participant rows visible to this user under the cartparticipant RLS policy.
 def get_active_participants(
     db: Client,
     cart_id: int,
@@ -29,7 +29,6 @@ def get_active_participants(
         db.table("cartparticipant")
         .select("*")
         .eq("cartid", cart_id)
-        .eq("status", "Active")
         .order("userid")
         .execute()
         .data

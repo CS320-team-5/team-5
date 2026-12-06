@@ -15,15 +15,28 @@ def find_active_participant(db: Client, cart_id: int, user_id: int) -> bool:
     return bool(rows)
 
 
-def list_cart_messages(db: Client, cart_id: int, limit: int) -> list[dict]:
-    # Query the newest messages and return them in chronological order for chat UI.
-    rows = (db.table("message")
-            .select("messageid,cartid,userid,messagetext,timestamp")
-            .eq("cartid", cart_id)
-            .order("timestamp", desc=True)
+def list_cart_messages(
+    db: Client,
+    cart_id: int,
+    limit: int,
+    before_timestamp: str | None = None,
+    before_messageid: int | None = None,
+) -> tuple[list[dict], bool]:
+    """Fetch one newest-first page; the API reverses it for chat display."""
+    query = (db.table("message")
+             .select("messageid,cartid,userid,messagetext,timestamp")
+             .eq("cartid", cart_id))
+    if before_timestamp is not None and before_messageid is not None:
+        # Match the composite descending index's strict tuple cursor.
+        query = query.or_(
+            f'timestamp.lt."{before_timestamp}",'
+            f'and(timestamp.eq."{before_timestamp}",messageid.lt.{before_messageid})'
+        )
+    rows = (query.order("timestamp", desc=True)
             .order("messageid", desc=True)
-            .limit(limit).execute().data)
-    return list(reversed(rows))
+            .limit(limit + 1).execute().data)
+    has_more = len(rows) > limit
+    return list(reversed(rows[:limit])), has_more
 
 
 def create_message(db: Client, cart_id: int, user_id: int, text: str) -> dict | None:

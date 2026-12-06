@@ -71,3 +71,9 @@ test('native required validation prevents empty login requests', async () => {
   await user.click(screen.getByRole('button', { name: 'Log In' }))
   expect(supabase.auth.signInWithPassword).not.toHaveBeenCalled()
 })
+
+test('provides a password recovery route without changing the login destination', () => {
+  renderLogin({ pathname: '/login', state: { from: '/messages/14' } })
+  const recoveryLink = screen.getByRole('link', { name: 'Forgot your password?' })
+  expect(recoveryLink.getAttribute('href')).toBe('/forgot-password')
+})

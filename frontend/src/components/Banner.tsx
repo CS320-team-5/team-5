@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
 import AppHomeLink from "./AppHomeLink";
@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthContext";
  * Banner appearing on the Active Carts, Cart Creation, Messaging, and Settings pages
  */
 function Banner() {
+  const location = useLocation();
   const { session, status: authStatus } = useAuth();
   const accessToken = session?.access_token;
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -80,9 +81,9 @@ function Banner() {
         <span id="logo-title">Co-Cart</span>
       </AppHomeLink>
       <nav id="center-banner-part" aria-label="Dashboard navigation">
-        <Link className="banner-button" to="/dashboard" aria-current="page">Browse Carts</Link>
-        <Link className="banner-button" to="/create" aria-current="page">Start a Cart</Link>
-        <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
+        <Link className="banner-button" to="/dashboard" aria-current={location.pathname === "/dashboard" ? "page" : undefined}>Browse Carts</Link>
+        <Link className="banner-button" to="/create" aria-current={location.pathname === "/create" ? "page" : undefined}>Start a Cart</Link>
+        <Link className="banner-button" to="/messages" aria-current={location.pathname.startsWith("/messages") ? "page" : undefined}>My Carts</Link>
       </nav>
       {profileStatus === "loading" ? (
         <div id="right-banner-part" className="account-pill" role="status">

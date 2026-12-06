@@ -56,6 +56,56 @@ def get_cart_history(db: Client, user_id: int, now: str):
         .order("deadline", desc=True)
     )
 
+
+def get_my_carts(db: Client, user_id: int) -> list[dict]:
+    """Return only carts owned by the user or referenced by their own participation."""
+    owned_rows = execute_query(
+        db.table("cart")
+        .select("*")
+        .eq("owneruserid", user_id)
+    )
+    participation_rows = execute_query(
+        db.table("cartparticipant")
+        .select("*")
+        .eq("userid", user_id)
+    )
+
+    participation_by_cart = {
+        row["cartid"]: row
+        for row in participation_rows
+        if row.get("userid") == user_id
+    }
+    owned_by_id = {row["cartid"]: row for row in owned_rows}
+    participant_cart_ids = [
+        cart_id for cart_id in participation_by_cart
+        if cart_id not in owned_by_id
+    ]
+
+    participant_carts = []
+    if participant_cart_ids:
+        participant_carts = execute_query(
+            db.table("cart")
+            .select("*")
+            .in_("cartid", participant_cart_ids)
+        )
+
+    carts_by_id = {**owned_by_id, **{
+        row["cartid"]: row for row in participant_carts
+    }}
+
+    # A cart may be visible through a participant row only when the 2A RLS
+    # policy authorizes this user to see that history.
+    return [
+        {
+            "cart": cart,
+            "relationship": (
+                "owner" if cart["owneruserid"] == user_id else "participant"
+            ),
+            "my_participation": participation_by_cart.get(cart_id),
+        }
+        for cart_id, cart in sorted(carts_by_id.items(), reverse=True)
+    ]
+
 def get_all_carts(
     db: Client,
     status: str | None,

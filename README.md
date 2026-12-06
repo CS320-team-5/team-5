@@ -1,74 +1,38 @@
 # CoCart
 
-CoCart is a React frontend with a FastAPI backend.
+CoCart is a React, TypeScript, and FastAPI demo application for organizing shared orders. It uses Supabase Auth and Postgres for identity and data. Database changes are maintained in [`backend/DATABASE_CHANGELOG.md`](backend/DATABASE_CHANGELOG.md) and are applied manually in Supabase; do not assume a local code change changes the hosted schema.
 
-## Frontend
+## Requirements
 
-From the project root:
+- Node.js and npm
+- Python 3.11 or later
+- A Supabase project with the schema and SQL changes recorded as applied in `backend/DATABASE_CHANGELOG.md`
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+## Configure Supabase
 
-The shared `frontend/index.html` loads `src/main.jsx`, which renders `App.jsx`.
-The landing page is at `/`, the dashboard at `/dashboard`, and signup at `/signup`.
-React Router handles navigation between screens without reloading the app.
-The landing page links to both screens. Direct visits and reloads work with Vite;
-production hosting must serve `index.html` for app routes as well.
-
-```text
-frontend/src/
-  App.jsx                 Defines the page routes
-  main.jsx                Starts React, BrowserRouter, and global styles
-  global.d.ts             TypeScript declaration for CSS imports
-  pages/                  Landing, dashboard, and signup screens
-  components/dashboard/   Dashboard content, cart cards, and filter buttons
-  data/dashboard.ts       Temporary sample carts and filters
-  types/cart.ts           Cart data used by the dashboard components
-  styles/                 Global defaults and a stylesheet for each page
-  lib/                    Supabase client setup
-  services/               Authentication helpers and future API requests
-```
-
-Pages import their own stylesheet, with selectors scoped to the page's wrapper
-class. Keep shared defaults and resets in `styles/global.css`.
-
-Keep shared state, such as the signed-in user or active cart, above the routes
-so it stays mounted during navigation. State local to a page resets when that
-page unmounts. Refreshing reloads the app, so session restoration still needs
-to come from the authentication service or persistent storage.
-
-`DashboardPage` owns the cart and filter state; dashboard components receive data
-through props. When connecting the backend, put requests in `services/`, map the
-API response to `CartDetails`, and load the results in `DashboardPage` instead of
-the sample data in `data/dashboard.ts`.
-
-The dashboard still uses sample carts and filters. Signup renders the existing
-screen; authentication, start-cart, join-cart, and filter actions remain
-placeholders for later integration.
-
-Run frontend checks with:
+Copy the example files and fill in values from the Supabase project settings:
 
 ```bash
-cd frontend
-npm ci
-npm run build
-npm run lint
-npm run test -- --run
+cp frontend/.env.example frontend/.env.local
+cp backend/.env.example backend/.env
 ```
 
-Messaging at `/messages` uses sample data in `frontend/src/data/messaging.js`.
-Messages, drafts, and members are scoped by `cartId`; demo state resets on page exit.
+Set these frontend variables in `frontend/.env.local`:
 
-Backend: load the user's carts and members, then connect GET/POST
-`/api/message/cart/{cart_id}` using a bearer token and `{ "messagetext": text }`.
-Map API fields in `MessagingPage.jsx` and clear the draft after a successful send.
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-## Backend
+Set these backend variables in `backend/.env`:
 
-From the project root:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+
+The service-role key is used only by trusted backend admin operations, including account deletion. Never put it in frontend configuration or source control. The `VITE_` values are included in browser code and must contain only the project URL and public publishable key. Keep populated `.env` files private.
+
+## Run locally
+
+In one terminal:
 
 ```bash
 cd backend
@@ -78,5 +42,37 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API is available at `http://127.0.0.1:8000`, and `GET /health` returns its health status.
+The API runs at `http://127.0.0.1:8000`; `http://127.0.0.1:8000/health` is its health check.
 
+In another terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Vite prints the local frontend URL (usually `http://localhost:5173`). The frontend proxies `/api` requests to the backend. Supabase Auth redirects should include the local frontend callback URL, `/auth/callback`, in the project's allowed redirect URLs.
+
+## Main workflows
+
+- Browse public active carts, search and filter results, optionally show distance from browser location, and join or rejoin eligible carts.
+- Create a cart by selecting or adding a store branch, searching for a pickup place, and reviewing possible matching carts.
+- Manage owned, joined, and historical carts, including lifecycle actions allowed by the cart's state.
+- Coordinate through paginated cart messages and participant payment confirmations.
+- View public profiles and reviews; manage the signed-in account, preferences, and password recovery in Settings.
+
+Place suggestions use the public Photon geocoding endpoint and OpenStreetMap-backed map tiles. This requires a network connection. If place search is unavailable, store and pickup details can be entered manually. Browser geolocation is optional and requires the user's permission.
+
+## Checks
+
+```bash
+cd backend
+.venv/bin/python -m pytest -q
+
+cd ../frontend
+npm test -- --run
+npm run build
+```
+
+Automated tests use mocked Supabase requests for many application paths. They do not replace manual verification of Auth email links, live RLS/RPC behavior, browser geolocation, or external map/search services. See the current final-demo checkpoint and consolidated manual checklist in [`HANDOFF.md`](HANDOFF.md).

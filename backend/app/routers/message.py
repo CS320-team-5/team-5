@@ -1,7 +1,9 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Path, Query, Response
 
 from ..dependencies.auth import AuthSession, get_auth_session
-from ..models.message import Message, MessageCreate, MessageUpdate
+from ..models.message import Message, MessageCreate, MessagePage, MessageUpdate
 from ..models.cart import Cart
 from ..services import message as service
 
@@ -13,13 +15,17 @@ def get_message_carts(session: AuthSession = Depends(get_auth_session)):
     return service.get_message_carts(session)
 
 
-@router.get("/cart/{cart_id}", response_model=list[Message])
+@router.get("/cart/{cart_id}", response_model=MessagePage)
 def get_cart_messages(
     cart_id: int = Path(gt=0),
     limit: int = Query(default=50, ge=1, le=100),
+    before_timestamp: datetime | None = Query(default=None),
+    before_messageid: int | None = Query(default=None, gt=0),
     session: AuthSession = Depends(get_auth_session),
 ):
-    return service.get_cart_messages(session, cart_id, limit)
+    return service.get_cart_messages(
+        session, cart_id, limit, before_timestamp, before_messageid
+    )
 
 
 @router.post("/cart/{cart_id}", response_model=Message, status_code=201)

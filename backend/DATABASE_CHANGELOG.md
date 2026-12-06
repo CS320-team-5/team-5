@@ -1727,10 +1727,763 @@ all six paired-null/range constraints, both replacement RPC signatures as
 `SECURITY DEFINER` with `search_path=""`, and EXECUTE for authenticated,
 postgres, and service_role only (no PUBLIC/anon grants).
 
-Deferred work: store deduplication, automatic geocoding, distance calculations,
-and location-based discovery remain in their later workstreams.
+At the time this Batch 1 SQL was applied, store deduplication, automatic
+geocoding, distance calculations, and location-based discovery were deferred.
+The 2026-12-06 Batch 2A approval now includes simple store branch
+deduplication; geocoding, distance calculations, and location-based discovery
+remain deferred.
 
 Focused verification before the SQL run: backend `tests/carts tests/stores`
 passed (143); frontend production build succeeded with the existing
 large-chunk warning. The backend test run emitted the existing
 Starlette/httpx TestClient deprecation warning.
+
+## Applied 2026-12-06 — Batch 2A cart and participant read authorization
+
+This replaces the broad cart and participant SELECT policies reported in the
+user's live inspection. Guests and unrelated signed-in users can read only
+Active carts whose deadline is in the future. A signed-in user can additionally
+read a cart they own or have ever participated in. Former participants can
+read their own historical participant row; active participants can read the
+active roster; owners can read current and historical participant rows.
+
+The two SECURITY DEFINER helpers return only access booleans and use an empty
+search path. Their owner is set to `postgres`; RLS is not forced on these tables,
+so the helper's table reads bypass the policies and do not recurse. This
+transaction changes only SELECT policies and helper-function permissions. It
+does not change write policies, direct table write grants, message policies,
+or data. The user executed this transaction. Catalog verification confirmed that RLS is
+enabled and not forced on both tables; the old broad SELECT policies are gone;
+the replacement policies are present; both helpers are `SECURITY DEFINER` with
+`search_path=""`; `anon` cannot execute either helper; and `authenticated` can.
+Role-based app smoke tests remain outstanding and must pass before beginning
+the Batch 2 implementation workstreams.
+
+```sql
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.batch2a_can_read_cart_history(p_cartid integer)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.users AS u
+        WHERE u.authid = auth.uid()
+          AND u.status IS TRUE
+          AND u.deleted_at IS NULL
+          AND EXISTS (
+              SELECT 1
+              FROM public.cart AS c
+              WHERE c.cartid = p_cartid
+                AND (
+                    c.owneruserid = u.userid
+                    OR EXISTS (
+                        SELECT 1
+                        FROM public.cartparticipant AS cp
+                        WHERE cp.cartid = c.cartid
+                          AND cp.userid = u.userid
+                    )
+                )
+          )
+    );
+$function$;
+
+ALTER FUNCTION public.batch2a_can_read_cart_history(integer)
+    OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.batch2a_can_read_cart_history(integer)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.batch2a_can_read_cart_history(integer)
+    TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.batch2a_can_read_cartparticipant(
+    p_cartid integer,
+    p_participant_userid integer,
+    p_participant_status text
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.users AS u
+        WHERE u.authid = auth.uid()
+          AND u.status IS TRUE
+          AND u.deleted_at IS NULL
+          AND (
+              -- Former participants retain access to their own history row.
+              u.userid = p_participant_userid
+              OR EXISTS (
+                  SELECT 1
+                  FROM public.cart AS c
+                  WHERE c.cartid = p_cartid
+                    AND (
+                        -- Owners can see current and historical rosters.
+                        c.owneruserid = u.userid
+                        OR (
+                            -- Active members can see only the active roster.
+                            p_participant_status = 'Active'
+                            AND EXISTS (
+                                SELECT 1
+                                FROM public.cartparticipant AS current_member
+                                WHERE current_member.cartid = c.cartid
+                                  AND current_member.userid = u.userid
+                                  AND current_member.status = 'Active'
+                            )
+                        )
+                    )
+              )
+          )
+    );
+$function$;
+
+ALTER FUNCTION public.batch2a_can_read_cartparticipant(integer, integer, text)
+    OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.batch2a_can_read_cartparticipant(integer, integer, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.batch2a_can_read_cartparticipant(integer, integer, text)
+    TO authenticated;
+
+DROP POLICY IF EXISTS "Guests can read active carts" ON public.cart;
+DROP POLICY IF EXISTS cart_select_authenticated ON public.cart;
+
+CREATE POLICY cart_select_active_future
+ON public.cart
+FOR SELECT
+TO anon, authenticated
+USING (status = 'Active' AND deadline > now());
+
+CREATE POLICY cart_select_related_history
+ON public.cart
+FOR SELECT
+TO authenticated
+USING (public.batch2a_can_read_cart_history(cartid));
+
+DROP POLICY IF EXISTS cartparticipant_select_authenticated
+    ON public.cartparticipant;
+
+CREATE POLICY cartparticipant_select_authorized
+ON public.cartparticipant
+FOR SELECT
+TO authenticated
+USING (
+    public.batch2a_can_read_cartparticipant(cartid, userid, status::text)
+);
+
+COMMIT;
+```
+
+Catalog verification:
+
+```sql
+SELECT c.relname AS table_name, c.relrowsecurity, c.relforcerowsecurity
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+  AND c.relname IN ('cart', 'cartparticipant')
+ORDER BY c.relname;
+
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN ('cart', 'cartparticipant')
+ORDER BY tablename, policyname;
+
+SELECT p.oid::regprocedure AS function_signature,
+       pg_get_userbyid(p.proowner) AS function_owner,
+       p.prosecdef AS security_definer,
+       p.proconfig AS function_settings,
+       p.proacl AS function_acl
+FROM pg_proc AS p
+JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN (
+      'batch2a_can_read_cart_history',
+      'batch2a_can_read_cartparticipant'
+  )
+ORDER BY p.proname;
+
+SELECT has_function_privilege(
+           'authenticated',
+           'public.batch2a_can_read_cart_history(integer)',
+           'EXECUTE'
+       ) AS authenticated_can_check_cart_history,
+       has_function_privilege(
+           'anon',
+           'public.batch2a_can_read_cart_history(integer)',
+           'EXECUTE'
+       ) AS anon_can_check_cart_history,
+       has_function_privilege(
+           'authenticated',
+           'public.batch2a_can_read_cartparticipant(integer,integer,text)',
+           'EXECUTE'
+       ) AS authenticated_can_check_participants,
+       has_function_privilege(
+           'anon',
+           'public.batch2a_can_read_cartparticipant(integer,integer,text)',
+           'EXECUTE'
+       ) AS anon_can_check_participants;
+```
+
+Expected: RLS remains enabled and not forced on `cart` and `cartparticipant`;
+the two broad SELECT policies are gone; the new public-cart and related-history
+policies appear; anonymous users cannot execute the helper functions; the
+authenticated role can execute them. Confirm in a role-based app test that a
+guest/unrelated user sees only Active, unexpired carts; a former participant
+sees their history and own participant row but no conversation; an active
+participant sees only active roster rows; and an owner sees the full roster.
+Keep message SELECT/INSERT/UPDATE/DELETE policies unchanged.
+
+## Applied 2026-12-06 — Batch 2A history and message pagination indexes
+
+The live inspection found only primary-key indexes on the inspected tables.
+These indexes support existing and planned queries: owner cart history ordered
+by deadline, participant history by userid, active cart browsing by deadline,
+and stable keyset pagination over messages ordered by `(timestamp, messageid)`.
+They add no columns or constraints and do not change query results. Review
+target and store deduplication indexes are prepared in their own later
+transactions after their corresponding schema changes.
+
+```sql
+BEGIN;
+
+CREATE INDEX IF NOT EXISTS cart_owner_deadline_idx
+    ON public.cart (owneruserid, deadline DESC);
+
+CREATE INDEX IF NOT EXISTS cart_active_deadline_idx
+    ON public.cart (deadline)
+    WHERE status = 'Active';
+
+CREATE INDEX IF NOT EXISTS cartparticipant_user_cart_idx
+    ON public.cartparticipant (userid, cartid);
+
+CREATE INDEX IF NOT EXISTS message_cart_timestamp_messageid_idx
+    ON public.message (cartid, "timestamp" DESC, messageid DESC);
+
+COMMIT;
+```
+
+Verification:
+
+```sql
+SELECT schemaname, tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND indexname IN (
+      'cart_owner_deadline_idx',
+      'cart_active_deadline_idx',
+      'cartparticipant_user_cart_idx',
+      'message_cart_timestamp_messageid_idx'
+  )
+ORDER BY tablename, indexname;
+```
+
+Expected: four indexes with the definitions above. Verify that they are
+present; with the current small demonstration dataset, query plans may still
+correctly choose sequential scans. Do not add a store-filter or active-roster
+index without a demonstrated query-plan need.
+
+The user executed this transaction. Verification returned all four requested
+indexes with the expected definitions. Role-based cart/participant visibility
+tests remain outstanding.
+
+## Applied 2026-12-06 — Batch 2A store branch deduplication
+
+Create a unique expression index for case-insensitive, trimmed store name and
+full address, excluding NULL and blank addresses. The live duplicate-check
+query returned no rows. Existing nullable addresses remain unchanged and are
+not considered equal; no address is invented or backfilled. This index makes
+the approved rule atomic for concurrent inserts. Existing store creation
+continues to use the authenticated insert policy; permission tightening is
+recorded in a separate transaction after sequence and column-level grants are
+inspected.
+
+```sql
+BEGIN;
+
+CREATE UNIQUE INDEX IF NOT EXISTS store_normalized_name_address_uidx
+    ON public.store (
+        lower(btrim(enterprisename)),
+        lower(btrim(address))
+    )
+    WHERE nullif(btrim(address), '') IS NOT NULL;
+
+COMMIT;
+```
+
+Verification:
+
+```sql
+SELECT schemaname, tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename = 'store'
+  AND indexname = 'store_normalized_name_address_uidx';
+
+SELECT lower(btrim(enterprisename)) AS normalized_name,
+       lower(btrim(address)) AS normalized_address,
+       count(*) AS matching_rows,
+       array_agg(storeid ORDER BY storeid) AS storeids
+FROM public.store
+WHERE nullif(btrim(address), '') IS NOT NULL
+GROUP BY lower(btrim(enterprisename)), lower(btrim(address))
+HAVING count(*) > 1;
+```
+
+Expected: the index definition matches the approved normalization, and the
+duplicate query returns no rows.
+
+The user executed this transaction. Verification returned the expected unique
+expression index definition. The initial duplicate-store inspection returned
+no rows.
+
+## Applied 2026-12-06 — Batch 2A review schema and authorization
+
+The live review table was reported empty. `reviewid` is an identity column;
+the existing rating range and no-self-review constraints remain in place.
+This transaction adds database-managed timestamps and one review per
+author-target pair, adds a target/profile index, and installs the approved
+write/read controls. Review rows are publicly readable for profile display;
+authenticated authors can edit only rating/comment and delete their own rows.
+Creation is available only through a SECURITY DEFINER RPC that derives the
+author from `auth.uid()`. There is no cart association or cart eligibility
+check. The review router remains unregistered until the application calls this
+RPC and uses the approved contract.
+
+The transaction resets table and column privileges before granting only
+public SELECT, authenticated UPDATE of rating/commentbody, authenticated
+DELETE, and authenticated EXECUTE on the creation RPC. Direct INSERT remains
+revoked. It also revokes direct access to the identity sequence; the RPC owner
+generates review IDs. It does not change store/message permissions or any
+other tables.
+
+```sql
+BEGIN;
+
+ALTER TABLE public.review
+    ADD COLUMN created_at timestamptz NOT NULL DEFAULT now(),
+    ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now(),
+    ADD CONSTRAINT review_author_target_unique
+        UNIQUE (authoruserid, targetuserid);
+
+CREATE INDEX review_target_created_at_idx
+    ON public.review (targetuserid, created_at DESC, reviewid DESC);
+
+CREATE OR REPLACE FUNCTION public.batch2a_set_review_updated_at()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $function$
+BEGIN
+    NEW.updated_at := pg_catalog.clock_timestamp();
+    RETURN NEW;
+END;
+$function$;
+
+ALTER FUNCTION public.batch2a_set_review_updated_at() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.batch2a_set_review_updated_at()
+    FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS review_touch_updated_at ON public.review;
+CREATE TRIGGER review_touch_updated_at
+BEFORE UPDATE OF rating, commentbody ON public.review
+FOR EACH ROW
+EXECUTE FUNCTION public.batch2a_set_review_updated_at();
+
+CREATE OR REPLACE FUNCTION public.batch2a_current_userid()
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+    SELECT u.userid
+    FROM public.users AS u
+    WHERE u.authid = auth.uid()
+      AND u.status IS TRUE
+      AND u.deleted_at IS NULL
+    LIMIT 1;
+$function$;
+
+ALTER FUNCTION public.batch2a_current_userid() OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.batch2a_current_userid()
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.batch2a_current_userid()
+    TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.batch2a_create_review(
+    p_targetuserid integer,
+    p_rating smallint,
+    p_commentbody text
+)
+RETURNS SETOF public.review
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+    v_authoruserid integer;
+BEGIN
+    SELECT u.userid
+      INTO v_authoruserid
+      FROM public.users AS u
+     WHERE u.authid = auth.uid()
+       AND u.status IS TRUE
+       AND u.deleted_at IS NULL
+     FOR SHARE;
+
+    IF v_authoruserid IS NULL THEN
+        RAISE EXCEPTION 'Active user profile required'
+            USING ERRCODE = '42501';
+    END IF;
+
+    IF p_targetuserid IS NULL OR p_targetuserid <= 0
+       OR p_rating IS NULL OR p_rating NOT BETWEEN 1 AND 5
+       OR (p_commentbody IS NOT NULL AND char_length(p_commentbody) > 300) THEN
+        RAISE EXCEPTION 'Invalid review information'
+            USING ERRCODE = '23514';
+    END IF;
+
+    IF p_targetuserid = v_authoruserid THEN
+        RAISE EXCEPTION 'Users cannot review themselves'
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN QUERY
+    INSERT INTO public.review (targetuserid, authoruserid, rating, commentbody)
+    VALUES (p_targetuserid, v_authoruserid, p_rating, p_commentbody)
+    RETURNING *;
+END;
+$function$;
+
+ALTER FUNCTION public.batch2a_create_review(integer, smallint, text)
+    OWNER TO postgres;
+REVOKE ALL ON FUNCTION public.batch2a_create_review(integer, smallint, text)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.batch2a_create_review(integer, smallint, text)
+    TO authenticated;
+
+DROP POLICY IF EXISTS review_select_public ON public.review;
+DROP POLICY IF EXISTS review_update_author ON public.review;
+DROP POLICY IF EXISTS review_delete_author ON public.review;
+
+CREATE POLICY review_select_public
+ON public.review
+FOR SELECT
+TO anon, authenticated
+USING (true);
+
+CREATE POLICY review_update_author
+ON public.review
+FOR UPDATE
+TO authenticated
+USING (authoruserid = public.batch2a_current_userid())
+WITH CHECK (authoruserid = public.batch2a_current_userid());
+
+CREATE POLICY review_delete_author
+ON public.review
+FOR DELETE
+TO authenticated
+USING (authoruserid = public.batch2a_current_userid());
+
+REVOKE ALL PRIVILEGES ON TABLE public.review
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE SELECT (
+        reviewid, targetuserid, authoruserid, rating, commentbody,
+        created_at, updated_at
+    ), INSERT (
+        reviewid, targetuserid, authoruserid, rating, commentbody,
+        created_at, updated_at
+    ), UPDATE (
+        reviewid, targetuserid, authoruserid, rating, commentbody,
+        created_at, updated_at
+    ), REFERENCES (
+        reviewid, targetuserid, authoruserid, rating, commentbody,
+        created_at, updated_at
+    ) ON TABLE public.review
+    FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT SELECT ON TABLE public.review TO anon, authenticated;
+GRANT UPDATE (rating, commentbody) ON TABLE public.review TO authenticated;
+GRANT DELETE ON TABLE public.review TO authenticated;
+
+DO $block$
+DECLARE
+    v_review_sequence regclass;
+BEGIN
+    v_review_sequence :=
+        pg_catalog.pg_get_serial_sequence('public.review', 'reviewid')::regclass;
+    IF v_review_sequence IS NOT NULL THEN
+        EXECUTE pg_catalog.format(
+            'REVOKE ALL PRIVILEGES ON SEQUENCE %s FROM PUBLIC, anon, authenticated, service_role',
+            v_review_sequence
+        );
+    END IF;
+END;
+$block$;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+```
+
+Verification:
+
+```sql
+SELECT table_name, column_name, data_type, is_nullable, column_default,
+       is_identity
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'review'
+ORDER BY ordinal_position;
+
+SELECT conname, pg_get_constraintdef(oid) AS definition
+FROM pg_constraint
+WHERE conrelid = 'public.review'::regclass
+ORDER BY conname;
+
+SELECT schemaname, tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename = 'review'
+ORDER BY indexname;
+
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public' AND tablename = 'review'
+ORDER BY policyname;
+
+SELECT p.oid::regprocedure AS function_signature,
+       pg_get_userbyid(p.proowner) AS function_owner,
+       p.prosecdef AS security_definer,
+       p.proconfig AS function_settings,
+       p.proacl AS function_acl
+FROM pg_proc AS p
+JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN (
+      'batch2a_current_userid', 'batch2a_create_review',
+      'batch2a_set_review_updated_at'
+  )
+ORDER BY p.proname;
+
+SELECT table_name, grantee, privilege_type
+FROM information_schema.table_privileges
+WHERE table_schema = 'public'
+  AND table_name = 'review'
+  AND grantee IN ('PUBLIC', 'anon', 'authenticated', 'service_role')
+ORDER BY grantee, privilege_type;
+```
+
+Verification reported by the user confirms both timestamp columns are `NOT
+NULL` with `now()` defaults; the unique author-target constraint and target
+index exist; rating/no-self/FK constraints remain; public SELECT and
+author-only UPDATE/DELETE policies exist; no review INSERT policy exists; and
+the creation RPC is executable only by authenticated and postgres. Effective
+privilege checks confirm anon and service_role have no review writes;
+authenticated has DELETE and can update only rating/commentbody. The identity
+sequence `public.review_reviewid_seq` grants SELECT/UPDATE/USAGE only to
+postgres. Catalog verification is complete. Test authenticated review creation,
+duplicate/self-review rejection, author edit/delete, and public reads when
+integrating the application route.
+
+## Applied 2026-12-06 — Batch 2A message table permissions
+
+Repository inspection confirms message reads and create/update/delete calls use
+the caller's authenticated Supabase session. No application code uses the
+service-role client for message writes. Preserve authenticated message CRUD
+through the existing RLS policies; remove anonymous and service-role table
+writes, truncate/trigger/reference grants, and restrict authenticated writes
+to the fields used by the repository. This transaction does not change message
+RLS policies or sequence grants.
+
+The user-reported explicit column ACL inspection found only
+`authenticated UPDATE(messagetext)`, which this transaction resets and grants
+back explicitly. Existing message columns are `messageid`, `cartid`, `userid`,
+`messagetext`, and `timestamp`.
+
+```sql
+BEGIN;
+
+REVOKE ALL PRIVILEGES ON TABLE public.message
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE SELECT (
+        messageid, cartid, userid, messagetext, "timestamp"
+    ), INSERT (
+        messageid, cartid, userid, messagetext, "timestamp"
+    ), UPDATE (
+        messageid, cartid, userid, messagetext, "timestamp"
+    ), REFERENCES (
+        messageid, cartid, userid, messagetext, "timestamp"
+    ) ON TABLE public.message
+    FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT SELECT ON TABLE public.message TO authenticated;
+GRANT INSERT (cartid, userid, messagetext)
+    ON TABLE public.message TO authenticated;
+GRANT UPDATE (messagetext) ON TABLE public.message TO authenticated;
+GRANT DELETE ON TABLE public.message TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+```
+
+Verification:
+
+```sql
+SELECT grantee, privilege_type
+FROM information_schema.table_privileges
+WHERE table_schema = 'public'
+  AND table_name = 'message'
+  AND grantee IN ('PUBLIC', 'anon', 'authenticated', 'service_role')
+ORDER BY grantee, privilege_type;
+
+SELECT role_name,
+       has_table_privilege(role_name, 'public.message', 'SELECT') AS can_select,
+       has_table_privilege(role_name, 'public.message', 'INSERT') AS can_insert_table,
+       has_table_privilege(role_name, 'public.message', 'UPDATE') AS can_update_table,
+       has_table_privilege(role_name, 'public.message', 'DELETE') AS can_delete,
+       has_table_privilege(role_name, 'public.message', 'TRUNCATE') AS can_truncate,
+       has_table_privilege(role_name, 'public.message', 'TRIGGER') AS can_trigger,
+       has_column_privilege(role_name, 'public.message', 'cartid', 'INSERT') AS can_insert_cartid,
+       has_column_privilege(role_name, 'public.message', 'userid', 'INSERT') AS can_insert_userid,
+       has_column_privilege(role_name, 'public.message', 'messagetext', 'INSERT') AS can_insert_text,
+       has_column_privilege(role_name, 'public.message', 'messagetext', 'UPDATE') AS can_update_text,
+       has_column_privilege(role_name, 'public.message', 'userid', 'UPDATE') AS can_update_userid
+FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS roles(role_name)
+ORDER BY role_name;
+
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public' AND tablename = 'message'
+ORDER BY policyname;
+```
+
+Expected: authenticated retains SELECT, column-limited INSERT, UPDATE of only
+`messagetext`, and DELETE; anon and service_role have no message table
+privileges. Existing message RLS policies remain unchanged.
+
+The user ran the transaction and reported effective privileges matching the
+expected result: authenticated can SELECT, insert only `cartid`/`userid`/
+`messagetext`, update only `messagetext`, and DELETE; anon and service_role
+have none of these message privileges. Authenticated cannot update `userid`;
+TRUNCATE and TRIGGER are unavailable to all three roles.
+
+## Applied 2026-12-06 — Batch 2A store table permissions
+
+Application inspection confirms public store reads use the publishable-key
+client and store creation uses the caller's authenticated session. The create
+repository inserts `enterprisename`, `storetype`, `address`,
+`minimumorderamount`, `latitude`, and `longitude`, then reads the inserted row.
+No application code uses the service-role client for store writes. Existing
+RLS policies are retained: public SELECT and authenticated INSERT. The
+inspected policies do not authorize store UPDATE or DELETE; this transaction
+does not add such policies. Store update/delete routes therefore remain denied
+by RLS as they were before this privilege cleanup.
+
+The explicit column ACL inspection returned no store-specific column grants.
+The identity sequence is `public.store_storeid_seq`, currently granting
+SELECT/UPDATE/USAGE to anon, authenticated, service_role, and postgres. This
+transaction retains only USAGE for authenticated inserts and owner access for
+postgres.
+
+```sql
+BEGIN;
+
+REVOKE ALL PRIVILEGES ON TABLE public.store
+    FROM PUBLIC, anon, authenticated, service_role;
+REVOKE SELECT (
+        storeid, enterprisename, storetype, address, minimumorderamount,
+        latitude, longitude
+    ), INSERT (
+        storeid, enterprisename, storetype, address, minimumorderamount,
+        latitude, longitude
+    ), UPDATE (
+        storeid, enterprisename, storetype, address, minimumorderamount,
+        latitude, longitude
+    ), REFERENCES (
+        storeid, enterprisename, storetype, address, minimumorderamount,
+        latitude, longitude
+    ) ON TABLE public.store
+    FROM PUBLIC, anon, authenticated, service_role;
+
+GRANT SELECT ON TABLE public.store TO anon, authenticated;
+GRANT INSERT (
+    enterprisename, storetype, address, minimumorderamount, latitude, longitude
+) ON TABLE public.store TO authenticated;
+
+REVOKE ALL PRIVILEGES ON SEQUENCE public.store_storeid_seq
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT USAGE ON SEQUENCE public.store_storeid_seq TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+```
+
+Verification:
+
+```sql
+SELECT role_name,
+       has_table_privilege(role_name, 'public.store', 'SELECT') AS can_select,
+       has_table_privilege(role_name, 'public.store', 'INSERT') AS can_insert_table,
+       has_table_privilege(role_name, 'public.store', 'UPDATE') AS can_update,
+       has_table_privilege(role_name, 'public.store', 'DELETE') AS can_delete,
+       has_table_privilege(role_name, 'public.store', 'TRUNCATE') AS can_truncate,
+       has_table_privilege(role_name, 'public.store', 'TRIGGER') AS can_trigger,
+       has_column_privilege(role_name, 'public.store', 'enterprisename', 'INSERT') AS can_insert_name,
+       has_column_privilege(role_name, 'public.store', 'latitude', 'INSERT') AS can_insert_latitude,
+       has_column_privilege(role_name, 'public.store', 'storeid', 'INSERT') AS can_insert_id
+FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS roles(role_name)
+ORDER BY role_name;
+
+SELECT n.nspname AS sequence_schema,
+       c.relname AS sequence_name,
+       CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+            ELSE role_entry.rolname
+       END AS grantee,
+       acl.privilege_type,
+       acl.is_grantable
+FROM pg_class AS c
+JOIN pg_namespace AS n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL pg_catalog.aclexplode(
+    COALESCE(c.relacl, pg_catalog.acldefault('S', c.relowner))
+) AS acl
+LEFT JOIN pg_roles AS role_entry ON role_entry.oid = acl.grantee
+WHERE c.oid = 'public.store_storeid_seq'::regclass
+  AND (acl.grantee = 0 OR role_entry.rolname IN
+       ('anon', 'authenticated', 'service_role', 'postgres'))
+ORDER BY grantee, acl.privilege_type;
+
+SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
+FROM pg_policies
+WHERE schemaname = 'public' AND tablename = 'store'
+ORDER BY policyname;
+```
+
+Expected: anon and authenticated can SELECT; only authenticated can insert
+the six application-supplied fields, with sequence USAGE; authenticated,
+anon, and service_role cannot update/delete/truncate/create triggers. The
+identity `storeid` is generated by the database. Existing public SELECT and
+authenticated INSERT policies remain unchanged.
+
+The user ran the transaction and reported effective grants matching the
+expected result: anon and authenticated can SELECT; authenticated can insert
+only the six application fields and has sequence USAGE; anon and service_role
+cannot write; and no tested role can update, delete, truncate, or create
+triggers. Postgres retains sequence owner privileges. Catalog verification is
+complete.
+
+## Batch 2B application integration — no database changes
+
+The Batch 2B application consumes the Batch 2A contracts documented above:
+cart/participant visibility, history and message pagination indexes, store
+branch uniqueness, review schema and authorization, and message/store
+permissions. No SQL was executed or proposed for Batch 2B. The user reported
+that all six Batch 2A transactions had been applied and catalog-verified.
+Live RPC/RLS behavior still requires the manual cross-account integration
+checks recorded in `HANDOFF.md`.

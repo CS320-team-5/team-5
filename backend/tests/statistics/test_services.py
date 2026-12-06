@@ -155,12 +155,19 @@ def test_user_response_builder(db, monkeypatch):
     monkeypatch.setattr(svc, "total_contributions_by_user", lambda *_: 60.0)
     monkeypatch.setattr(svc, "average_contribution_by_user", lambda *_: 30.0)
     monkeypatch.setattr(svc, "avg_rating_of_a_user", lambda *_: 4.0)
+    monkeypatch.setattr(svc.repository, "get_user_participation_summary", lambda *_: (3, 1))
+    monkeypatch.setattr(svc.repository, "get_review_table", lambda *_, **__: response([
+        {"reviewid": 1, "rating": 4}, {"reviewid": 2, "rating": 5},
+    ]))
     model = svc.get_user_statistics(db, 1)
     assert model.model_dump() == {
         "user_id": 1,
         "total_contributions": 60.0,
         "average_contribution": 30.0,
         "average_rating": 4.0,
+        "reviews_received": 2,
+        "carts_participated": 3,
+        "completed_carts": 1,
     }
 
 

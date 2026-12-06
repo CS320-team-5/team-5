@@ -20,7 +20,8 @@ def execute_query(query):
 
         if code == "23505":
             raise HTTPException(
-                409, "A record with this unique value already exists"
+                409,
+                "A store branch with this name and address already exists",
             ) from error
 
         if code in {"42501", "PGRST301", "PGRST302"}:

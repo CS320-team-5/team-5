@@ -1,10 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import App from './App.jsx'
 
+// Leaflet reads browser globals at module load, while these route checks use
+// server rendering. Map behavior is covered by MapPicker's own tests.
+vi.mock('./components/cart/MapPicker', () => ({
+  MapPicker: () => null,
+}))
+
 const HOME = 'Meet the delivery minimum, together.'
-const DASH = 'Active Community Carts'
+const DASH = 'Find your next group order'
 
 //no browser here just render the app to an html string at a url
 //and check what's in it. fast, but it can't click anything

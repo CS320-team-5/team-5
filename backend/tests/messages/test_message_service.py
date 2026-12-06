@@ -28,8 +28,31 @@ def test_owner_can_send(monkeypatch, user_session):
 def test_active_participant_can_read(monkeypatch, user_session):
     monkeypatch.setattr(service.repository, "find_cart", lambda db, cid: {"owneruserid": 6})
     monkeypatch.setattr(service.repository, "find_active_participant", lambda db, cid, uid: True)
-    monkeypatch.setattr(service.repository, "list_cart_messages", lambda db, cid, limit: [ROW])
-    assert service.get_cart_messages(user_session, 3, 50)[0].messageid == 11
+    monkeypatch.setattr(service.repository, "list_cart_messages", lambda db, cid, limit, ts=None, mid=None: ([ROW], False))
+    page = service.get_cart_messages(user_session, 3, 50)
+    assert page.items[0].messageid == 11
+    assert page.next_cursor is None
+
+
+def test_message_page_returns_cursor_for_older_messages(monkeypatch, user_session):
+    monkeypatch.setattr(service.repository, "find_cart", lambda db, cid: {"owneruserid": 6})
+    monkeypatch.setattr(service.repository, "find_active_participant", lambda db, cid, uid: True)
+    monkeypatch.setattr(service.repository, "list_cart_messages", lambda db, cid, limit, ts=None, mid=None: ([ROW], True))
+    page = service.get_cart_messages(user_session, 3, 50)
+    assert page.next_cursor.messageid == ROW["messageid"]
+    assert page.next_cursor.timestamp.isoformat() == ROW["timestamp"]
+
+
+def test_message_page_passes_both_cursor_values_to_repository(monkeypatch, user_session):
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(service.repository, "find_cart", lambda db, cid: {"owneruserid": 6})
+    monkeypatch.setattr(service.repository, "find_active_participant", lambda db, cid, uid: True)
+    list_messages = MagicMock(return_value=([], False))
+    monkeypatch.setattr(service.repository, "list_cart_messages", list_messages)
+    timestamp = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    service.get_cart_messages(user_session, 3, 20, timestamp, 9)
+    list_messages.assert_called_once_with(user_session.db, 3, 20, timestamp.isoformat(), 9)
 
 
 def test_nonmember_cannot_read(monkeypatch, user_session):
@@ -38,6 +61,12 @@ def test_nonmember_cannot_read(monkeypatch, user_session):
     with pytest.raises(HTTPException) as e:
         service.get_cart_messages(user_session, 3, 50)
     assert e.value.status_code == 403
+
+
+def test_cursor_fields_must_be_supplied_together(user_session):
+    with pytest.raises(HTTPException) as e:
+        service.get_cart_messages(user_session, 3, 50, before_messageid=11)
+    assert e.value.status_code == 422
 
 
 def test_missing_cart(monkeypatch, user_session):

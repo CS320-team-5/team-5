@@ -1,5 +1,7 @@
 .settings-page {
-  padding: 32px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 24px 56px;
   background: #F8F9FF;
   min-height: 100vh;
 }
@@ -58,7 +60,8 @@
 
 .settings-card {
   background: white;
-  border-radius: 20px;
+  border: 1px solid #e7ece9;
+  border-radius: 16px;
   padding: 28px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
   font-weight: 500;
@@ -89,8 +92,9 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: #102038;
-  color: white;
+  background: #d8f5e9;
+  color: #075c41;
+  font-weight: 700;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -103,6 +107,19 @@
   border-radius: 20px;
   margin-top: 8px;
 }
+
+.email-change-note {
+  display: block;
+  margin-top: 8px;
+  color: #835416;
+  line-height: 1.45;
+}
+
+.statistics-context { color: #66736c; line-height: 1.5; }
+.statistics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.personal-statistics .stat-card { margin: 0; background: #f3f8f5; }
+.personal-statistics .stat-card h3 { color: #0b1c30; overflow-wrap: anywhere; }
+.personal-statistics small { display: block; color: #68746e; line-height: 1.5; margin-top: 14px; }
 
 .form-group {
   display: flex;
@@ -190,6 +207,14 @@
   margin-top: 24px;
 }
 
+.settings-page input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--primary-green, #00855b);
+  cursor: pointer;
+}
+
 .toggle-row p {
   color: #6b7280;
   margin-top: 4px;
@@ -202,7 +227,7 @@
 }
 
 .save-button {
-  background: #2f6f4e;
+  background: var(--primary-green, #00855b);
   color: white;
   border: none;
   border-radius: 12px;
@@ -234,6 +259,10 @@
   font-weight: 500;
 }
 
+.settings-page input:focus-visible,
+.settings-page button:focus-visible { outline: 3px solid rgba(0, 133, 91, .25); outline-offset: 2px; }
+.settings-page button:disabled { cursor: wait; opacity: .7; }
+
 @media (max-width: 900px) {
   .settings-layout {
     grid-template-columns: 1fr;
@@ -247,4 +276,15 @@
   .two-column {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 600px) {
+  .settings-page { padding: 22px 16px 40px; }
+  .settings-header h1 { font-size: 1.9rem; }
+  .settings-card { padding: 20px; }
+  .card-header { align-items: flex-start; gap: 12px; }
+  .profile-section { align-items: flex-start; }
+  .statistics-grid { grid-template-columns: 1fr; }
+  .toggle-row { align-items: flex-start; gap: 12px; }
+  .bottom-actions { gap: 16px; flex-wrap: wrap; }
 }
