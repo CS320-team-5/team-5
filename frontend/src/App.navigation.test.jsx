@@ -128,11 +128,12 @@ test('signed-in users can open protected pages directly', () => {
 })
 
 test('dashboard messages link opens cart conversation selection', async () => {
+  setSession(session)
   const user = userEvent.setup()
   renderApp('/dashboard')
   await user.click(screen.getByRole('link', { name: 'My Carts' }))
-  expect(window.location.pathname).toBe('/login')
-  expect(screen.getByRole('heading', { name: 'Log In' })).toBeTruthy()
+  expect(window.location.pathname).toBe('/messages')
+  expect(screen.getByRole('heading', { name: 'My Carts' })).toBeTruthy()
 })
 
 test('a cart participant can confirm their own payment', async () => {
