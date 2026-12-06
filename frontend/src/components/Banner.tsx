@@ -83,7 +83,7 @@ function Banner() {
       <nav className={theme["center-banner-part"]} aria-label="Dashboard navigation">
         <Link className={theme["banner-button"]} to="/dashboard" aria-current="page">Browse Carts</Link>
         <Link className={theme["banner-button"]} to="/create" aria-current="page">Start a Cart</Link>
-        <Link className={theme["banner-button"]} to="/messages" aria-current="page">Messages</Link>
+        <Link className={theme["banner-button"]} to="/messages" aria-current="page">My Carts</Link>
       </nav>
       {profileStatus === "loading" ? (
         <div className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} role="status">
