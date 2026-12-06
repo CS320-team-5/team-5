@@ -92,6 +92,7 @@ export function CreateCartPage() {
           deadline: deadline.toISOString(),
           minimumamount,
           owneramount: startingAmount,
+          maxParticipantCount,
           notes: notes || null,
         });
         setSubmitSuccess(`Cart ${cart.cartid} created successfully.`);
@@ -108,7 +109,7 @@ export function CreateCartPage() {
 
   // keeps track of the max participation count and displays to user;
   // could also use some sort of notice below it to indicate
-  const [maxParticipationCount, setMPC] = useState(2);
+  const [maxParticipantCount, setMPC] = useState(2);
 
   const [stores, setStores] = useState<StoreOption[]>([]);
   const [storesLoading, setStoresLoading] = useState(true);
@@ -388,7 +389,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                 />
               </div>
               <div id="participation-section">
-                <label htmlFor="max-participant-count" className='form-text'>6. Max participant count (including you): {maxParticipationCount}</label>
+                <label htmlFor="max-participant-count" className='form-text'>6. Max participant count (including you): {maxParticipantCount}</label>
                 <input
                   type="range" id="max-cart-input" name="max-participant-count" className={theme["info-text"]}
                   min={2} max={10} step={1} list="tick-marks" defaultValue={2}
@@ -409,7 +410,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
               <div className="notice-section">
                 <span><UserRoundGroup/></span>
                 <div className={theme["info-text"]}>
-                  You're allowing at most <span className="notice-text">{maxParticipationCount-1}</span> other {maxParticipationCount-1 > 1 ? "people" : "person"} to contribute to the cart
+                  You're allowing at most <span className="notice-text">{maxParticipantCount-1}</span> other {maxParticipantCount-1 > 1 ? "people" : "person"} to contribute to the cart
                 </div>
               </div>
               <div id="notes-section">

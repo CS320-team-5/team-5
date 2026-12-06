@@ -17,3 +17,6 @@ __pycache__/
 .env.*
 !.env.example
 !*.env.example
+
+# .vscode/settings.json
+.vscode/settings.json

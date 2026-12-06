@@ -7,6 +7,7 @@ export type CreateCartInput = {
   deadline: string;
   minimumamount: string;
   owneramount: string;
+  maxParticipantCount: number;
   notes: string | null;
   pickup_latitude?: string | null;
   pickup_longitude?: string | null;
@@ -17,6 +18,7 @@ export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
   owneruserid: number;
   status: "Active" | "Closed" | "Completed" | "Canceled";
   currentamount: string;
+  maxParticipantCount: number;
   pickup_latitude?: string | null;
   pickup_longitude?: string | null;
 };
@@ -87,6 +89,8 @@ export type ApiCart = {
   deadline: string;
   minimumamount: string;
   currentamount: string;
+  maxParticipantCount: number;
+  currParticipantCount: number;
 }
 
 export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
@@ -110,6 +114,6 @@ export function toCard(cart: ApiCart): CartDetails{
   ),
   threshold: parseFloat(cart.minimumamount),
   curr: Number(cart.currentamount),
-  openSpots: 0,
+  openSpots: cart.maxParticipantCount - cart.currParticipantCount,
  };
 }
