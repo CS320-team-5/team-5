@@ -20,6 +20,8 @@ class CartBase(BaseModel):
     minimumamount: Decimal = Field(
         gt=0, max_digits=10, decimal_places=2
     )
+    curr_participant_count: int = Field(gt=0)
+    max_participant_count: int = Field(gt=1, lt=11)
 
     @model_validator(mode="after")
     def pickup_coordinates_are_a_pair(self):
@@ -60,5 +62,6 @@ class Cart(CartBase):
     owneruserid: int
     status: CartStatus = "Active"
     max_cart_participants: int | None = None
+    curr_cart_participants: int | None = None
     created_at: AwareDatetime | None = None
     currentamount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2,)

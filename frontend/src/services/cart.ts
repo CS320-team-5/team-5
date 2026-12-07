@@ -89,8 +89,8 @@ export type ApiCart = {
   deadline: string;
   minimumamount: string;
   currentamount: string;
-  maxParticipantCount: number;
-  currParticipantCount: number;
+  max_participant_count: number;
+  curr_participant_count: number;
 }
 
 export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
@@ -114,6 +114,6 @@ export function toCard(cart: ApiCart): CartDetails{
   ),
   threshold: parseFloat(cart.minimumamount),
   curr: Number(cart.currentamount),
-  openSpots: cart.maxParticipantCount - cart.currParticipantCount,
+  openSpots: cart.max_participant_count - cart.curr_participant_count,
  };
 }
