@@ -5,6 +5,36 @@ import { joinCart } from '../../services/cart';
 // @ts-ignore
 import theme from "../../styles/theme.module.css";
 
+function formatTimeDiff(minutes: number): string {
+  // if at least 28 days, display the date itself
+  if (minutes >= 40320) {
+    const MILLIS_TO_MIN = 60000;
+    return Intl.DateTimeFormat("en-US", {
+      dateStyle: "short",
+      timeStyle: "short"
+    }).format(new Date().getTime() + minutes * MILLIS_TO_MIN);
+  }
+
+  let output = "";
+  const MIN_TO_DAYS = 1440;
+  // first get days
+  if (minutes > MIN_TO_DAYS) {
+    output += `${Math.floor(minutes / MIN_TO_DAYS)}d `;
+    minutes %= MIN_TO_DAYS;
+  }
+  // then get hours
+  const MIN_TO_HOURS = 60;
+  if (minutes > MIN_TO_HOURS) {
+    output += `${Math.floor(minutes / MIN_TO_HOURS)}h `;
+    minutes %= MIN_TO_HOURS;
+  }
+  // finally, get minutes
+  if (minutes > 0)
+    output += `${minutes}m`;
+
+  return output.trim() + " left";
+}
+
 /** Render the current cart data as cards. */
 export function CartList({
   cartList,
@@ -56,7 +86,7 @@ export function CartList({
               {cartDetails.owner}
           </div>
           <div className="timer-pill" style={nearDeadline ? {color: "#B5260B"} : undefined}>
-            {cartDetails.timeLeft}m left
+            {formatTimeDiff(cartDetails.timeLeft)}
           </div>
         </div>
         <div className="details-row">
