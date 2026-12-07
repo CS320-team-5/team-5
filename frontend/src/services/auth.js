@@ -16,6 +16,9 @@ export function authErrorMessage(error, action) {
   if (code === 'over_email_send_rate_limit') {
     return 'Too many emails were requested. Wait a while and try again.'
   }
+  if (action === 'reset') {
+    return 'We couldn’t complete that password request. The link may have expired; request a fresh one and try again.'
+  }
   if (action === 'email' && (code === 'email_exists' || message.includes('already registered'))) {
     return 'That email address is already associated with an account.'
   }
@@ -76,6 +79,20 @@ export async function signInWithGoogle(redirectTo) {
     options: redirectTo ? { redirectTo } : {},
   })
 
+  if (error) throw error
+  return data
+}
+
+export async function requestPasswordReset(email, redirectTo) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo,
+  })
+
+  if (error) throw error
+}
+
+export async function updatePassword(password) {
+  const { data, error } = await supabase.auth.updateUser({ password })
   if (error) throw error
   return data
 }

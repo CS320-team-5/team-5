@@ -175,9 +175,123 @@
   box-sizing: border-box;
 }
 
+.signup-page .password-input-wrapper {
+  position: relative;
+}
+
+.signup-page .password-input-wrapper input {
+  padding-right: 48px;
+}
+
+.signup-page .password-visibility-button {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #64748b;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.signup-page .password-visibility-button:hover {
+  color: #166534;
+  background: #f1f5f9;
+}
+
+.signup-page .password-visibility-button:focus-visible {
+  outline: 2px solid #16a34a;
+  outline-offset: 1px;
+}
+
+.signup-page .forgot-password-link {
+  text-align: right;
+  margin: -6px 0 16px;
+  font-size: .9rem;
+  font-weight: 500;
+}
+
+.signup-page .forgot-password-link a {
+  color: #166534;
+  text-decoration: none;
+}
+
+.signup-page .forgot-password-link a:hover {
+  text-decoration: underline;
+}
+
+.signup-page .password-length-hint {
+  margin: 7px 2px 0;
+  color: #64748b;
+  font-size: .84rem;
+  font-weight: 500;
+}
+
+.signup-page .password-length-hint.is-valid {
+  color: #15803d;
+}
+
 .signup-page .auth-error {
-  color: #b5260b;
-  margin: 8px 0;
+  color: #b42318;
+  background: #fff1f0;
+  border: 1px solid #fecdca;
+  border-radius: 10px;
+  padding: 11px 14px;
+  margin: 10px 0 14px;
+  font-size: .92rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.signup-page .password-match-feedback {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 2px 0;
+  font-size: .88rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.signup-page .password-match-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: .78rem;
+  font-weight: 700;
+}
+
+.signup-page .password-match-feedback.is-match {
+  color: #15803d;
+}
+
+.signup-page .password-match-feedback.is-match .password-match-indicator {
+  color: #fff;
+  background: #16a34a;
+}
+
+.signup-page .password-match-feedback.is-mismatch {
+  color: #b54708;
+}
+
+.signup-page .password-match-feedback.is-mismatch .password-match-indicator {
+  color: #fff;
+  background: #d97706;
+}
+
+.signup-page .form-group input[aria-invalid="true"] {
+  border-color: #d97706;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, .1);
 }
 
 .signup-page .auth-action-links {

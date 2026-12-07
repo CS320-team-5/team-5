@@ -1,7 +1,7 @@
 import '../styles/signup.css';
 import { Link, useLocation } from 'react-router'
 import { useNavigate } from "react-router";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, MapPin } from "lucide-react";
 import { useState } from 'react';
 import { authErrorMessage, resendSignupConfirmation, signInWithGoogle, signUp } from '../services/auth';
 import { getAuthCallbackUrl, safeReturnTo } from '../auth/redirects';
@@ -15,6 +15,12 @@ export default function SignUpPage() {
   const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
+  const passwordsMismatch = confirmPassword.length > 0 && password !== confirmPassword;
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -27,11 +33,14 @@ export default function SignUpPage() {
   const returnTo = safeReturnTo(locationState.state?.from);
 
   async function handleGoogleSignUp() {
+    if (googleLoading) return;
     setError("");
+    setGoogleLoading(true);
     try {
       await signInWithGoogle(getAuthCallbackUrl(returnTo));
     } catch (err) {
       setError(authErrorMessage(err, 'signup'));
+      setGoogleLoading(false);
     }
   }
 
@@ -55,6 +64,25 @@ export default function SignUpPage() {
     e.preventDefault();
 
     if (loading) {
+      return;
+    }
+
+    const emailInput = e.currentTarget.elements.namedItem('signup-email');
+    if (!email.trim()) {
+      setError("Enter your email address to continue.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address, such as name@example.com.");
+      emailInput?.focus();
+      return;
+    }
+    if (password.length < 8) {
+      setError("Choose a password with at least 8 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
       return;
     }
 
@@ -121,9 +149,9 @@ export default function SignUpPage() {
           </p>
 
           <div className="social-buttons">
-            <button type="button" onClick={handleGoogleSignUp} disabled={loading}>
+            <button type="button" onClick={handleGoogleSignUp} disabled={loading || googleLoading}>
               <GoogleIcon />
-              <span>Continue with Google</span>
+              <span>{googleLoading ? 'Connecting…' : 'Continue with Google'}</span>
             </button>
           </div>
 
@@ -137,7 +165,7 @@ export default function SignUpPage() {
             <div className="divider-line"></div>
           </div>
 
-          <form onSubmit={handleSignUp}>
+          <form onSubmit={handleSignUp} noValidate>
           <div className="form-group">
             <label htmlFor="signup-name">Full Name</label>
 
@@ -161,7 +189,7 @@ export default function SignUpPage() {
               maxLength={255}
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setError(""); }}
               placeholder="you@example.com"
             />
           </div>
@@ -191,18 +219,57 @@ export default function SignUpPage() {
           <div className="form-group">
             <label htmlFor="signup-password">Password</label>
 
-            <input
-              type="password"
-              id="signup-password"
-              autoComplete="new-password"
-              minLength={8}
-              required
-              value={password}
-              onChange={(e) =>
-                setPassword(e.target.value)
-              }
-              placeholder="8+ characters"
-            />
+            <div className="password-input-wrapper">
+              <input
+                type={showPassword ? "text" : "password"}
+                id="signup-password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={password}
+                onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                placeholder="8+ characters"
+              />
+              <button type="button" className="password-visibility-button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            <p className={`password-length-hint ${password.length >= 8 ? 'is-valid' : ''}`}>
+              {password.length >= 8 ? 'Password length looks good' : `${password.length}/8 characters minimum`}
+            </p>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="signup-confirm-password">Confirm Password</label>
+
+            <div className="password-input-wrapper">
+              <input
+                type={showConfirmPassword ? "text" : "password"}
+                id="signup-confirm-password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={confirmPassword}
+                onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
+                aria-describedby={confirmPassword ? "password-match-feedback" : undefined}
+                aria-invalid={passwordsMismatch}
+                placeholder="Re-enter your password"
+              />
+              <button type="button" className="password-visibility-button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} aria-label={showConfirmPassword ? "Hide password" : "Show password"}>
+                {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {confirmPassword && (
+              <p
+                id="password-match-feedback"
+                className={`password-match-feedback ${passwordsMatch ? "is-match" : "is-mismatch"}`}
+                role="status"
+                aria-live="polite"
+              >
+                <span className="password-match-indicator" aria-hidden="true">{passwordsMatch ? "✓" : "×"}</span>
+                {passwordsMatch ? "Passwords match" : "Passwords don’t match yet"}
+              </p>
+            )}
           </div>
 
           {error && <p className="auth-error" role="alert">{error}</p>}
@@ -210,7 +277,7 @@ export default function SignUpPage() {
           <button
             type="submit"
             className="create-account-button"
-            disabled={loading}
+            disabled={loading || googleLoading}
           >
             {loading ? "Creating..." : "Create Account"}
             <ArrowRight size={20} />

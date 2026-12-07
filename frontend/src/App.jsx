@@ -8,6 +8,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import AuthCallbackPage from './auth/AuthCallbackPage.jsx'
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
 
 function App() {
   return (
@@ -18,6 +19,7 @@ function App() {
       <Route path="/messages/:cartId" element={<RequireAuth><MessagingPage /></RequireAuth>} />
       <Route path="/signup" element={<SignUpPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/create" element={<RequireAuth><CreateCartPage /></RequireAuth>}/>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />

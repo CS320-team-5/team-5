@@ -65,7 +65,7 @@ test('shows a clear sign-in error', async () => {
   expect((await screen.findByRole('alert')).textContent).toContain('Email or password is incorrect.')
 })
 
-test('native required validation prevents empty login requests', async () => {
+test('inline validation prevents empty login requests', async () => {
   const user = userEvent.setup()
   renderLogin()
   await user.click(screen.getByRole('button', { name: 'Log In' }))
