@@ -1,11 +1,12 @@
 import '../styles/signup.css';
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { authErrorMessage, signIn } from "../services/auth";
-import { safeReturnTo } from "../auth/redirects";
+import { authErrorMessage, signIn, signInWithGoogle } from "../services/auth";
+import { getAuthCallbackUrl, safeReturnTo } from "../auth/redirects";
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
+import GoogleIcon from "../components/GoogleIcon";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -13,8 +14,23 @@ export default function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
+  const returnTo = safeReturnTo(location.state?.from);
+
+  async function handleGoogleLogin() {
+    if (googleLoading) return;
+    setError("");
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle(getAuthCallbackUrl(returnTo));
+    } catch (error) {
+      setError(authErrorMessage(error, 'login'));
+      setGoogleLoading(false);
+    }
+  }
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -22,6 +38,14 @@ export default function LoginPage() {
     if (isSubmitting) return;
 
     setError("");
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address, such as name@example.com.");
+      return;
+    }
+    if (!password) {
+      setError("Enter your password to continue.");
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -57,11 +81,9 @@ export default function LoginPage() {
           <h2 className="signup-title">Log In</h2>
 
           <div className="social-buttons">
-            <button type="button" disabled>
-              Google
-            </button>
-            <button type="button" disabled>
-              Apple
+            <button type="button" onClick={handleGoogleLogin} disabled={googleLoading || isSubmitting}>
+              <GoogleIcon />
+              <span>{googleLoading ? 'Connecting…' : 'Continue with Google'}</span>
             </button>
           </div>
 
@@ -71,7 +93,7 @@ export default function LoginPage() {
             <div className="divider-line"></div>
           </div>
 
-          <form onSubmit={handleLogin}>
+          <form onSubmit={handleLogin} noValidate>
             <div className="form-group">
               <label htmlFor="login-email">Email Address</label>
 
@@ -82,29 +104,38 @@ export default function LoginPage() {
                 autoComplete="username"
                 maxLength={255}
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
+                onChange={(event) => { setEmail(event.target.value); setError(""); }}
               />
             </div>
 
             <div className="form-group">
               <label htmlFor="login-password">Password</label>
 
-              <input
-                id="login-password"
-                type="password"
-                placeholder="Your password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-              />
+              <div className="password-input-wrapper">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Your password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => { setPassword(event.target.value); setError(""); }}
+                />
+                <button
+                  type="button"
+                  className="password-visibility-button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
             </div>
+            <p className="forgot-password-link"><Link to="/reset-password" state={{ from: location.state?.from }}>Forgot password?</Link></p>
             {error && <p className="auth-error" role="alert">{error}</p>}
             <button
               className="create-account-button"
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || googleLoading}
             >
               {isSubmitting ? "Logging in..." : "Log In"}
               <ArrowRight size={20} />
