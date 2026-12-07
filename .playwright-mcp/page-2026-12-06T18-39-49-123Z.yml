@@ -1,0 +1,92 @@
+- generic [ref=f40e3]:
+  - banner [ref=f40e4]:
+    - link "CoCart home" [ref=f40e5] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=f40e12]: Co-Cart
+    - navigation "Main navigation" [ref=f40e13]:
+      - link "Browse Carts" [ref=f40e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f40e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f40e16] [cursor=pointer]:
+        - /url: /messages
+    - generic [ref=f40e17]: Demo Shopper
+  - main [ref=f40e19]:
+    - generic [ref=f40e21]:
+      - generic [ref=f40e22]: Active
+      - generic [ref=f40e23]: "Cart #101"
+      - 'heading "Cart #101 · UMass campus center" [level=1] [ref=f40e24]'
+      - paragraph [ref=f40e25]: "Deadline: Dec 7, 6:00 PM"
+      - paragraph [ref=f40e26]: You own this cart.
+    - generic [ref=f40e27]:
+      - complementary "My Carts" [ref=f40e28]:
+        - generic [ref=f40e29]:
+          - heading "My Carts" [level=2] [ref=f40e30]
+          - generic [ref=f40e31]: 3 Carts
+        - list [ref=f40e32]:
+          - listitem [ref=f40e33]:
+            - 'button "Cart #101 UMass campus center Active · Conversation available" [ref=f40e34] [cursor=pointer]':
+              - strong [ref=f40e35]: "Cart #101"
+              - generic [ref=f40e36]: UMass campus center
+              - generic [ref=f40e37]: Active · Conversation available
+          - listitem [ref=f40e38]:
+            - 'button "Cart #102 Amherst Common Closed · Conversation available" [ref=f40e39] [cursor=pointer]':
+              - strong [ref=f40e40]: "Cart #102"
+              - generic [ref=f40e41]: Amherst Common
+              - generic [ref=f40e42]: Closed · Conversation available
+          - listitem [ref=f40e43]:
+            - 'button "Cart #103 North Amherst Expired · History · Conversation available" [ref=f40e44] [cursor=pointer]':
+              - strong [ref=f40e45]: "Cart #103"
+              - generic [ref=f40e46]: North Amherst
+              - generic [ref=f40e47]: Expired · History · Conversation available
+      - generic [ref=f40e48]:
+        - region "Cart actions" [ref=f40e49]:
+          - generic [ref=f40e50]:
+            - strong [ref=f40e51]: Cart controls
+            - paragraph [ref=f40e52]: As the owner, you can manage this cart’s lifecycle.
+          - button "Leave cart" [ref=f40e53] [cursor=pointer]
+          - button "Close cart" [ref=f40e54] [cursor=pointer]
+          - button "Cancel cart" [ref=f40e55] [cursor=pointer]
+          - button "Delete cart if eligible" [ref=f40e56] [cursor=pointer]
+        - region "Group Cart Progress" [ref=f40e57]:
+          - generic [ref=f40e58]:
+            - generic [ref=f40e59]: Your contribution
+            - generic [ref=f40e60]:
+              - spinbutton "Your contribution" [ref=f40e61]
+              - button "Save contribution" [ref=f40e62] [cursor=pointer]
+          - generic [ref=f40e63]:
+            - heading "Group Cart Progress" [level=2] [ref=f40e64]
+            - strong [ref=f40e65]: 56% of goal
+          - progressbar "Group cart delivery minimum" [ref=f40e66]
+          - generic [ref=f40e69]:
+            - strong [ref=f40e70]: $28.00
+            - paragraph [ref=f40e71]: Contributions toward $50.00 minimum
+            - paragraph [ref=f40e72]: $22.00 remaining
+        - region "Who's in this cart" [ref=f40e73]:
+          - generic [ref=f40e74]:
+            - heading "Who's in this cart" [level=2] [ref=f40e75]
+            - generic [ref=f40e76]: 1 neighbors
+          - list [ref=f40e77]:
+            - listitem [ref=f40e78]:
+              - generic [aria-hidden] [ref=f40e79]: DS
+              - generic [ref=f40e81]:
+                - strong [ref=f40e82]: Demo Shopper (You)
+                - generic [ref=f40e83]: Host
+        - region "Meetup Hand-off Location" [ref=f40e84]:
+          - heading "Meetup Hand-off Location" [level=2] [ref=f40e86]
+          - strong [ref=f40e90]: "Common Pickup Spot: UMass campus center"
+      - 'region "Cart #101 Group Chat" [ref=f40e91]':
+        - generic [ref=f40e93]:
+          - 'heading "Cart #101 Group Chat" [level=2] [ref=f40e94]'
+          - paragraph [ref=f40e95]: 1 participants · Active
+        - 'log "Cart #101 Group Chat" [ref=f40e96]':
+          - paragraph [ref=f40e97]: No messages yet. Say hello to your cart!
+        - generic [ref=f40e98]:
+          - generic [ref=f40e99]: "Quick:"
+          - button "Heading down now" [ref=f40e100]
+          - button "I'm in the lobby" [ref=f40e101]
+        - generic [ref=f40e102]:
+          - textbox "Message" [ref=f40e103]:
+            - /placeholder: "Message Cart #101…"
+          - button "Send" [disabled] [ref=f40e104]
+  - contentinfo [ref=f40e108]: Co-Cart · Neighborhood group order cart

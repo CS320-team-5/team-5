@@ -1,0 +1,17 @@
+[     112ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:15805
+[     150ms] TypeError: Cannot read properties of undefined (reading 'toFixed')
+    at SettingsPage (http://127.0.0.1:5174/src/pages/SettingsPage.tsx?t=1796576178656:615:100)
+    at Object.react_stack_bottom_frame (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:14142:12)
+    at renderWithHooks (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:4400:19)
+    at updateFunctionComponent (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:5775:16)
+    at beginWork (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:6391:20)
+    at runWithFiberInDEV (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:944:66)
+    at performUnitOfWork (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:9148:92)
+    at workLoopSync (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:9044:37)
+    at renderRootSync (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:9028:6)
+    at performWorkOnRoot (http://127.0.0.1:5174/node_modules/.vite/deps/react-dom_client.js?v=90b5ff1d:8715:27)
+[     149ms] [WARNING] %s
+
+%s
+ An error occurred in the <SettingsPage> component. Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://react.dev/link/error-boundaries to learn more about error boundaries. @ http://127.0.0.1:5174/@vite/client:357

@@ -1,0 +1,105 @@
+- main [ref=f33e3]:
+  - generic [ref=f33e4]:
+    - link "Co-Cart home" [ref=f33e5] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=f33e12]: Co-Cart
+    - navigation "Dashboard navigation" [ref=f33e13]:
+      - link "Browse Carts" [ref=f33e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f33e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f33e16] [cursor=pointer]:
+        - /url: /messages
+    - link "Account Settings" [ref=f33e17] [cursor=pointer]:
+      - /url: /settings
+      - generic [aria-hidden] [ref=f33e18]: DS
+      - generic [ref=f33e19]: Demo Shopper
+  - generic [ref=f33e21]:
+    - generic [ref=f33e22]:
+      - heading "Start a Cart" [level=1] [ref=f33e23]
+      - generic [ref=f33e24]: Set up a shared order so others can add to your cart.
+    - generic [ref=f33e25]:
+      - generic [ref=f33e26]:
+        - generic [ref=f33e27]:
+          - generic [ref=f33e28]: 1. Store or Restaurant
+          - textbox "1. Store or Restaurant" [active] [ref=f33e29]:
+            - /placeholder: Search a business, branch, or address
+            - text: Target Amherst
+          - listbox "1. Store or Restaurant suggestions" [ref=f33e81]:
+            - option "Target 600 Amherst Street, Ward 2, New Hampshire, 03063, United States" [ref=f33e82] [cursor=pointer]:
+              - strong [ref=f33e83]: Target
+              - generic [ref=f33e84]: 600 Amherst Street, Ward 2, New Hampshire, 03063, United States
+            - option "Target 1575 Niagara Falls Boulevard, Eggertsville, New York, 14228, United States" [ref=f33e85] [cursor=pointer]:
+              - strong [ref=f33e86]: Target
+              - generic [ref=f33e87]: 1575 Niagara Falls Boulevard, Eggertsville, New York, 14228, United States
+            - option "Target 8290 Transit Road, Amherst, New York, 14221, United States" [ref=f33e88] [cursor=pointer]:
+              - strong [ref=f33e89]: Target
+              - generic [ref=f33e90]: 8290 Transit Road, Amherst, New York, 14221, United States
+            - option "Target 8000 Oak Point Road, The Oaks, Ohio, 44001, United States" [ref=f33e91] [cursor=pointer]:
+              - strong [ref=f33e92]: Target
+              - generic [ref=f33e93]: 8000 Oak Point Road, The Oaks, Ohio, 44001, United States
+            - option "Target Optical 1575 Niagara Falls Boulevard, Eggertsville, New York, 14228, United States" [ref=f33e94] [cursor=pointer]:
+              - strong [ref=f33e95]: Target Optical
+              - generic [ref=f33e96]: 1575 Niagara Falls Boulevard, Eggertsville, New York, 14228, United States
+          - paragraph [ref=f33e30]:
+            - text: Location suggestions by
+            - link "Photon" [ref=f33e31] [cursor=pointer]:
+              - /url: https://photon.komoot.io/
+            - text: · OpenStreetMap contributors. You can also enter a location manually.
+        - generic "Matching CoCart branches" [ref=f33e78]:
+          - paragraph [ref=f33e79]: No saved CoCart branch matches yet. Choose a place suggestion or add it manually.
+        - button "Add a new store branch manually" [ref=f33e80] [cursor=pointer]
+      - generic [ref=f33e32]:
+        - text: 2. Order Minimum & Your Share
+        - generic [ref=f33e33]:
+          - generic [ref=f33e34]:
+            - text: Cart target minimum
+            - generic [ref=f33e35]:
+              - generic [ref=f33e36]: $
+              - spinbutton "Cart target minimum" [ref=f33e37]
+          - generic [ref=f33e38]:
+            - text: What you plan to contribute
+            - generic [ref=f33e39]:
+              - generic [ref=f33e40]: $
+              - spinbutton "What you plan to contribute" [ref=f33e41]
+        - generic [ref=f33e44]:
+          - text: Future cart participants need to add
+          - generic [ref=f33e45]: $0.00
+          - text: to reach the target.
+      - generic [ref=f33e46]:
+        - generic [ref=f33e47]:
+          - generic [ref=f33e48]: 3. Pickup Location (Common Spot)
+          - textbox "3. Pickup Location (Common Spot)" [ref=f33e49]:
+            - /placeholder: Search an address, building, or landmark
+          - paragraph [ref=f33e50]:
+            - text: Location suggestions by
+            - link "Photon" [ref=f33e51] [cursor=pointer]:
+              - /url: https://photon.komoot.io/
+            - text: · OpenStreetMap contributors. You can also enter a location manually.
+        - region "Cart pickup map location" [ref=f33e52]:
+          - generic [ref=f33e53]:
+            - generic [ref=f33e54]: Cart pickup map location
+            - button "Clear pin" [disabled] [ref=f33e55]
+          - generic [ref=f33e56]:
+            - generic:
+              - generic [ref=f33e57]:
+                - button "Zoom in" [ref=f33e58] [cursor=pointer]: +
+                - button "Zoom out" [ref=f33e59] [cursor=pointer]: −
+              - generic [ref=f33e60]:
+                - link "Leaflet" [ref=f33e61] [cursor=pointer]:
+                  - /url: https://leafletjs.com
+                - text: "| ©"
+                - link "OpenStreetMap" [ref=f33e66] [cursor=pointer]:
+                  - /url: https://www.openstreetmap.org/copyright
+                - text: contributors
+          - paragraph [ref=f33e67]: Pan and zoom, then click to place or move the pin.
+        - button "Use my current location for pickup" [ref=f33e68] [cursor=pointer]
+        - generic [ref=f33e69]: Choose a suggested place, adjust its pin, or enter a custom public pickup description. Editing the description clears its pin to prevent mismatched location data.
+      - generic [ref=f33e70]:
+        - generic [ref=f33e71]: 4. Deadline
+        - textbox "4. Deadline" [ref=f33e72]
+      - generic [ref=f33e73]:
+        - generic [ref=f33e74]: 5. Notes (Optional)
+        - textbox "5. Notes (Optional)" [ref=f33e75]:
+          - /placeholder: e.g. Ordering one large pizza, will text when courier arrives
+      - button "Check for matching carts" [disabled] [ref=f33e76]

@@ -70,6 +70,16 @@ export async function signIn(email, password) {
   return data
 }
 
+export async function signInWithGoogle(redirectTo) {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: redirectTo ? { redirectTo } : {},
+  })
+
+  if (error) throw error
+  return data
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut({ scope: 'local' })
 

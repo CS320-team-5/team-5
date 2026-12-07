@@ -1,0 +1,17 @@
+- generic [ref=f34e3]:
+  - banner [ref=f34e4]:
+    - link "Co-Cart home" [ref=f34e5] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=f34e12]: Co-Cart
+    - navigation "Dashboard navigation" [ref=f34e13]:
+      - link "Browse Carts" [ref=f34e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f34e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f34e16] [cursor=pointer]:
+        - /url: /messages
+    - link "Account Settings" [ref=f34e17] [cursor=pointer]:
+      - /url: /settings
+      - generic [aria-hidden] [ref=f34e18]: DS
+      - generic [ref=f34e19]: Demo Shopper
+  - paragraph [ref=f34e21]: Loading...

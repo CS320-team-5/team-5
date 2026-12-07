@@ -60,5 +60,7 @@ class Cart(CartBase):
     owneruserid: int
     status: CartStatus = "Active"
     max_cart_participants: int | None = None
+    curr_participant_count: int | None = None # these two lines are a temporray fix until we decide whetehr or not we should have max particpants
+    max_participant_count: int | None = None # these two lines are a temporray fix until we decide whetehr or not we should have max particpants
     created_at: AwareDatetime | None = None
     currentamount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2,)

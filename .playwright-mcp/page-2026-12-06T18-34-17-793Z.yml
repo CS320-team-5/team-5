@@ -1,0 +1,32 @@
+- main [ref=f35e3]:
+  - generic [ref=f35e4]:
+    - link "← Back to carts" [ref=f35e5] [cursor=pointer]:
+      - /url: /dashboard
+    - paragraph [ref=f35e6]: COMMUNITY PROFILE
+    - heading "Alex Morgan" [level=1] [ref=f35e7]
+    - paragraph [ref=f35e8]: 5.0 out of 5 · 1 review
+  - region "Reviews" [ref=f35e9]:
+    - heading "Reviews" [level=2] [ref=f35e10]
+    - list [ref=f35e11]:
+      - listitem [ref=f35e12]:
+        - generic [ref=f35e13]:
+          - generic [ref=f35e14]: "Community member #9"
+          - generic "5 out of 5 stars" [ref=f35e15]:
+            - generic [aria-hidden] [ref=f35e16]: ★★★★★
+            - generic [ref=f35e17]: 5/5
+        - paragraph [ref=f35e18]: Friendly and reliable pickup coordination.
+        - time [ref=f35e19]: 12/1/2026
+  - region "Write a review" [ref=f35e20]:
+    - heading "Write a review" [level=2] [ref=f35e21]
+    - generic [ref=f35e22]:
+      - generic [ref=f35e23]: Rating
+      - combobox "Rating" [ref=f35e24]:
+        - option "5 stars" [selected]
+        - option "4 stars"
+        - option "3 stars"
+        - option "2 stars"
+        - option "1 star"
+      - generic [ref=f35e25]: Comment (optional, up to 300 characters)
+      - textbox "Comment (optional, up to 300 characters)" [ref=f35e26]
+      - generic [ref=f35e27]: 0/300
+      - button "Submit review" [ref=f35e29] [cursor=pointer]

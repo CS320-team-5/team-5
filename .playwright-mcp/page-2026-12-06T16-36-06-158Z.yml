@@ -1,0 +1,42 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - link "CoCart" [ref=e5] [cursor=pointer]:
+      - /url: "#"
+    - navigation "Main navigation" [ref=e6]:
+      - link "How it works" [ref=e7] [cursor=pointer]:
+        - /url: "#how-it-works"
+      - link "Browse carts" [ref=e8] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Log in" [ref=e9] [cursor=pointer]:
+        - /url: /login
+      - link "Sign up" [ref=e10] [cursor=pointer]:
+        - /url: /signup
+  - main [ref=e11]:
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - heading "Meet the delivery minimum, together." [level=1] [ref=e14]
+        - paragraph [ref=e15]: Create or join a cart at your favorite store and find another shopper to combine orders with. Get in touch, confirm payment details, and coordinate pickup together.
+        - link "Get started" [ref=e16] [cursor=pointer]:
+          - /url: "#get-started"
+      - img "Two delivery bags and a takeout box" [ref=e17]
+    - generic [ref=e18]:
+      - heading "How it works" [level=2] [ref=e19]
+      - generic [ref=e20]:
+        - article [ref=e21]:
+          - heading "1. Create or join a cart" [level=3] [ref=e22]
+          - paragraph [ref=e23]: Start a shopping cart at your favorite store or join an existing one.
+        - article [ref=e24]:
+          - heading "2. Find another shopper" [level=3] [ref=e25]
+          - paragraph [ref=e26]: Connect with someone who wants to combine their order with yours.
+        - article [ref=e27]:
+          - heading "3. Get in touch and confirm payments" [level=3] [ref=e28]
+          - paragraph [ref=e29]: Discuss payment details with the other shopper and agree on a pickup plan.
+        - article [ref=e30]:
+          - heading "4. Enjoy the benefits" [level=3] [ref=e31]
+          - paragraph [ref=e32]: Meet the delivery minimum and enjoy the benefits of your combined purchase.
+    - generic [ref=e33]:
+      - heading "Ready to order together?" [level=2] [ref=e34]
+      - paragraph [ref=e35]: Create or join a cart and find someone to shop with.
+      - link "Sign up" [ref=e36] [cursor=pointer]:
+        - /url: /signup
+  - contentinfo [ref=e37]: CoCart — Shared orders, easier pickups.

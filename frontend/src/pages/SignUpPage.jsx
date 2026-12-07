@@ -3,10 +3,11 @@ import { Link, useLocation } from 'react-router'
 import { useNavigate } from "react-router";
 import { ArrowRight, MapPin } from "lucide-react";
 import { useState } from 'react';
-import { authErrorMessage, resendSignupConfirmation, signUp } from '../services/auth';
+import { authErrorMessage, resendSignupConfirmation, signInWithGoogle, signUp } from '../services/auth';
 import { getAuthCallbackUrl, safeReturnTo } from '../auth/redirects';
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
+import GoogleIcon from "../components/GoogleIcon";
 
 
 export default function SignUpPage() {
@@ -24,6 +25,15 @@ export default function SignUpPage() {
 
   const navigate = useNavigate();
   const returnTo = safeReturnTo(locationState.state?.from);
+
+  async function handleGoogleSignUp() {
+    setError("");
+    try {
+      await signInWithGoogle(getAuthCallbackUrl(returnTo));
+    } catch (err) {
+      setError(authErrorMessage(err, 'signup'));
+    }
+  }
 
   async function handleResendConfirmation() {
     if (resending) return;
@@ -111,8 +121,10 @@ export default function SignUpPage() {
           </p>
 
           <div className="social-buttons">
-            <button>Google</button>
-            <button>Apple</button>
+            <button type="button" onClick={handleGoogleSignUp} disabled={loading}>
+              <GoogleIcon />
+              <span>Continue with Google</span>
+            </button>
           </div>
 
           <div className="divider">

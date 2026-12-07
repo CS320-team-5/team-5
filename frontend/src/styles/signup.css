@@ -88,18 +88,55 @@
 }
 
 .signup-page .social-buttons {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  display: flex;
+  justify-content: center;
   margin-top: 32px;
 }
 
 .signup-page .social-buttons button {
-  background: #f1f5f9;
-  border: none;
-  border-radius: 12px;
-  padding: 16px;
+  width: 100%;
+  max-width: 360px;
+  min-height: 54px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 20px;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
+  font: 600 1rem "Outfit", sans-serif;
   cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+.signup-page .social-buttons button svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.signup-page .social-buttons button:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, .1);
+}
+
+.signup-page .social-buttons button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.signup-page .social-buttons button:focus-visible {
+  outline: 3px solid rgba(22, 101, 52, .25);
+  outline-offset: 2px;
+}
+
+.signup-page .social-buttons button:disabled {
+  cursor: wait;
+  opacity: .65;
 }
 
 .signup-page .divider {

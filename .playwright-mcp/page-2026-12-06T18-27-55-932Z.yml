@@ -1,0 +1,45 @@
+- generic [ref=f31e3]:
+  - banner [ref=f31e4]:
+    - link "Co-Cart home" [ref=f31e5] [cursor=pointer]:
+      - /url: /
+      - generic [ref=f31e12]: Co-Cart
+    - navigation "Dashboard navigation" [ref=f31e13]:
+      - link "Browse Carts" [ref=f31e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f31e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f31e16] [cursor=pointer]:
+        - /url: /messages
+    - status [ref=f31e17] [cursor=pointer]: Loading account…
+  - main [ref=f31e18]:
+    - generic [ref=f31e19]:
+      - generic [ref=f31e20]:
+        - paragraph [ref=f31e21]: COMMUNITY DELIVERY
+        - heading "Find your next group order" [level=1] [ref=f31e22]
+        - paragraph [ref=f31e23]: Join neighbors to reach a store’s delivery minimum together.
+      - link "Start a cart" [ref=f31e24] [cursor=pointer]:
+        - /url: /create
+    - region "Find carts" [ref=f31e25]:
+      - generic [ref=f31e26]:
+        - text: Search carts
+        - textbox "Search carts" [ref=f31e27]:
+          - /placeholder: Store, owner, or pickup location
+      - generic [ref=f31e28]:
+        - text: Store type
+        - combobox "Store type" [ref=f31e29]:
+          - option "All types" [selected]
+          - option "Restaurant"
+          - option "Groceries"
+          - option "Electronics"
+          - option "Other"
+      - generic [ref=f31e30]:
+        - text: Sort by
+        - combobox "Sort by" [ref=f31e31]:
+          - option "Ending soon" [selected]
+          - option "Recently created"
+          - option "Closest to minimum"
+      - generic [ref=f31e32]:
+        - checkbox "Minimum reached" [ref=f31e33]
+        - text: Minimum reached
+      - button "Use my location" [ref=f31e35] [cursor=pointer]
+    - status [ref=f31e36]: Loading carts…

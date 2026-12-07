@@ -1,0 +1,73 @@
+- main [ref=f27e3]:
+  - generic [ref=f27e4]:
+    - link "Co-Cart home" [ref=f27e5] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=f27e12]: Co-Cart
+    - navigation "Dashboard navigation" [ref=f27e13]:
+      - link "Browse Carts" [ref=f27e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f27e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f27e16] [cursor=pointer]:
+        - /url: /messages
+    - link "Account Settings" [ref=f27e17] [cursor=pointer]:
+      - /url: /settings
+      - generic [aria-hidden] [ref=f27e18]: DS
+      - generic [ref=f27e19]: Demo Shopper
+  - generic [ref=f27e21]:
+    - generic [ref=f27e22]:
+      - heading "Start a Cart" [level=1] [ref=f27e23]
+      - generic [ref=f27e24]: Set up a shared order so others can add to your cart.
+    - generic [ref=f27e25]:
+      - generic [ref=f27e26]:
+        - text: 1. Store or Restaurant
+        - textbox "1. Store or Restaurant" [ref=f27e27]:
+          - /placeholder: Search or enter a store name
+      - generic [ref=f27e28]:
+        - text: 2. Order Minimum & Your Share
+        - generic [ref=f27e29]:
+          - generic [ref=f27e30]:
+            - text: Cart target minimum
+            - generic [ref=f27e31]:
+              - generic [ref=f27e32]: $
+              - spinbutton "Cart target minimum" [ref=f27e33]
+          - generic [ref=f27e34]:
+            - text: What you plan to contribute
+            - generic [ref=f27e35]:
+              - generic [ref=f27e36]: $
+              - spinbutton "What you plan to contribute" [ref=f27e37]
+        - generic [ref=f27e40]:
+          - text: Future cart participants need to add
+          - generic [ref=f27e41]: $0.00
+          - text: to reach the target.
+      - generic [ref=f27e42]:
+        - generic [ref=f27e43]: 3. Pickup Location (Common Spot)
+        - textbox "3. Pickup Location (Common Spot)" [ref=f27e44]:
+          - /placeholder: Enter a pickup label
+        - region "Cart pickup map location" [ref=f27e45]:
+          - generic [ref=f27e46]:
+            - generic [ref=f27e47]: Cart pickup map location
+            - button "Clear pin" [disabled] [ref=f27e48]
+          - generic [ref=f27e49]:
+            - generic:
+              - generic [ref=f27e50]:
+                - button "Zoom in" [ref=f27e51] [cursor=pointer]: +
+                - button "Zoom out" [ref=f27e52] [cursor=pointer]: −
+              - generic [ref=f27e53]:
+                - link "Leaflet" [ref=f27e54] [cursor=pointer]:
+                  - /url: https://leafletjs.com
+                - text: "| ©"
+                - link "OpenStreetMap" [ref=f27e59] [cursor=pointer]:
+                  - /url: https://www.openstreetmap.org/copyright
+                - text: contributors
+          - paragraph [ref=f27e60]: Pan and zoom, then click to place or move the pin. The pin coordinates and text label are entered separately.
+        - button "Use my current location for pickup" [ref=f27e61] [cursor=pointer]
+        - generic [ref=f27e62]: Text and map coordinates are entered separately. Changing this pickup text clears its pin; moving the pin keeps your label. Choose a public pickup spot to keep private addresses private.
+      - generic [ref=f27e63]:
+        - generic [ref=f27e64]: 4. Deadline
+        - textbox "4. Deadline" [ref=f27e65]
+      - generic [ref=f27e66]:
+        - generic [ref=f27e67]: 5. Notes (Optional)
+        - textbox "5. Notes (Optional)" [ref=f27e68]:
+          - /placeholder: e.g. Ordering one large pizza, will text when courier arrives
+      - button "Create Cart" [disabled] [ref=f27e69]

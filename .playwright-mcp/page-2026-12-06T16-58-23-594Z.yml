@@ -1,0 +1,28 @@
+- main [ref=f20e3]:
+  - generic [ref=f20e4]:
+    - link "Co-Cart home" [ref=f20e5] [cursor=pointer]:
+      - /url: /
+      - generic [ref=f20e12]: Co-Cart
+    - link "Sign Up" [ref=f20e13] [cursor=pointer]:
+      - /url: /signup
+  - generic [ref=f20e15]:
+    - heading "Log In" [level=2] [ref=f20e16]
+    - paragraph [ref=f20e17]: Sign in to find a cart or coordinate an order with your community.
+    - generic [ref=f20e18]:
+      - generic [ref=f20e19]:
+        - generic [ref=f20e20]: Email Address
+        - textbox "Email Address" [ref=f20e21]:
+          - /placeholder: you@example.com
+      - generic [ref=f20e22]:
+        - generic [ref=f20e23]: Password
+        - textbox "Password" [ref=f20e24]:
+          - /placeholder: Your password
+      - button "Log In" [ref=f20e25] [cursor=pointer]
+    - paragraph [ref=f20e28]:
+      - link "Forgot your password?" [ref=f20e29] [cursor=pointer]:
+        - /url: /forgot-password
+    - paragraph [ref=f20e30]:
+      - text: Don't have an account?
+      - link "Sign Up" [ref=f20e31] [cursor=pointer]:
+        - /url: /signup
+  - generic [ref=f20e32]: Co-Cart

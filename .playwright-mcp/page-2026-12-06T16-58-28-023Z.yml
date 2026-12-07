@@ -1,0 +1,34 @@
+- main [ref=f21e3]:
+  - generic [ref=f21e4]:
+    - link "Co-Cart home" [ref=f21e5] [cursor=pointer]:
+      - /url: /
+      - generic [ref=f21e12]: Co-Cart
+    - link "Log In" [ref=f21e13] [cursor=pointer]:
+      - /url: /login
+  - generic [ref=f21e15]:
+    - heading "Create Account" [level=2] [ref=f21e16]
+    - paragraph [ref=f21e17]: Combine online orders with local people to reduce/eliminate delivery fees.
+    - paragraph [ref=f21e18]: Create an account to join and organize shared orders.
+    - generic [ref=f21e19]:
+      - generic [ref=f21e20]:
+        - generic [ref=f21e21]: Full Name
+        - textbox "Full Name" [ref=f21e22]:
+          - /placeholder: e.g. Maya Lin
+      - generic [ref=f21e23]:
+        - generic [ref=f21e24]: Email Address
+        - textbox "Email Address" [ref=f21e25]:
+          - /placeholder: you@example.com
+      - generic [ref=f21e26]:
+        - generic [ref=f21e27]: Building Address / Zip (optional)
+        - textbox "Building Address / Zip (optional)" [ref=f21e29]:
+          - /placeholder: e.g. 75 Montague St or 11201
+      - generic [ref=f21e33]:
+        - generic [ref=f21e34]: Password
+        - textbox "Password" [ref=f21e35]:
+          - /placeholder: 8+ characters
+      - button "Create Account" [ref=f21e36] [cursor=pointer]
+    - paragraph [ref=f21e39]:
+      - text: Already have an account?
+      - link "Log in" [ref=f21e40] [cursor=pointer]:
+        - /url: /login
+  - generic [ref=f21e41]: Co-Cart

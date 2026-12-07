@@ -2,10 +2,11 @@ import '../styles/signup.css';
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { authErrorMessage, signIn } from "../services/auth";
-import { safeReturnTo } from "../auth/redirects";
+import { authErrorMessage, signIn, signInWithGoogle } from "../services/auth";
+import { getAuthCallbackUrl, safeReturnTo } from "../auth/redirects";
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
+import GoogleIcon from "../components/GoogleIcon";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -15,6 +16,16 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const returnTo = safeReturnTo(location.state?.from);
+
+  async function handleGoogleLogin() {
+    setError("");
+    try {
+      await signInWithGoogle(getAuthCallbackUrl(returnTo));
+    } catch (error) {
+      setError(authErrorMessage(error, 'login'));
+    }
+  }
 
   async function handleLogin(event) {
     event.preventDefault();
@@ -57,11 +68,9 @@ export default function LoginPage() {
           <h2 className="signup-title">Log In</h2>
 
           <div className="social-buttons">
-            <button type="button" disabled>
-              Google
-            </button>
-            <button type="button" disabled>
-              Apple
+            <button type="button" onClick={handleGoogleLogin}>
+              <GoogleIcon />
+              <span>Continue with Google</span>
             </button>
           </div>
 

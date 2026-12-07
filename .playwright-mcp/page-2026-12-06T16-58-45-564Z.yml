@@ -1,0 +1,24 @@
+- main [ref=f24e3]:
+  - generic [ref=f24e4]:
+    - link "← Back to carts" [ref=f24e5] [cursor=pointer]:
+      - /url: /dashboard
+    - paragraph [ref=f24e6]: COMMUNITY PROFILE
+    - heading "Demo member 2" [level=1] [ref=f24e7]
+    - paragraph [ref=f24e8]: No reviews yet
+  - region "Reviews" [ref=f24e9]:
+    - heading "Reviews" [level=2] [ref=f24e10]
+    - paragraph [ref=f24e11]: This user has not received a review yet.
+  - region "Write a review" [ref=f24e12]:
+    - heading "Write a review" [level=2] [ref=f24e13]
+    - generic [ref=f24e14]:
+      - generic [ref=f24e15]: Rating
+      - combobox "Rating" [ref=f24e16]:
+        - option "5 stars" [selected]
+        - option "4 stars"
+        - option "3 stars"
+        - option "2 stars"
+        - option "1 star"
+      - generic [ref=f24e17]: Comment (optional, up to 300 characters)
+      - textbox "Comment (optional, up to 300 characters)" [ref=f24e18]
+      - generic [ref=f24e19]: 0/300
+      - button "Submit review" [ref=f24e21] [cursor=pointer]

@@ -1,0 +1,29 @@
+- generic [ref=f1e2]:
+  - status [ref=f1e3]: Loading carts…
+  - generic [ref=f1e4]:
+    - banner [ref=f1e5]:
+      - link "Co-Cart home" [ref=f1e6] [cursor=pointer]:
+        - /url: /
+        - generic [ref=f1e13]: Co-Cart
+      - navigation "Dashboard navigation" [ref=f1e14]:
+        - link "Browse Carts" [ref=f1e15] [cursor=pointer]:
+          - /url: /dashboard
+        - link "Start a Cart" [ref=f1e16] [cursor=pointer]:
+          - /url: /create
+        - link "My Carts" [ref=f1e17] [cursor=pointer]:
+          - /url: /messages
+      - status [ref=f1e18] [cursor=pointer]: Loading account…
+    - main [ref=f1e19]:
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]: LIVE ORDERING
+        - heading "Active Community Carts" [level=1] [ref=f1e24]
+        - generic [ref=f1e25]:
+          - generic [ref=f1e26]: Find a nearby group order to hit free delivery minimums and split costs.
+          - link "Start a Cart" [ref=f1e27] [cursor=pointer]:
+            - /url: /create
+      - generic [ref=f1e33]:
+        - button "All Carts" [ref=f1e34] [cursor=pointer]
+        - button "Apartments & Condos" [ref=f1e35] [cursor=pointer]
+        - button "Groceries" [ref=f1e36] [cursor=pointer]
+        - button "Takeout" [ref=f1e37] [cursor=pointer]
+        - button "Coffee & Boba" [ref=f1e38] [cursor=pointer]

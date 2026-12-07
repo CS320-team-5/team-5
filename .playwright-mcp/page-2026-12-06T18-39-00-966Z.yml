@@ -1,0 +1,85 @@
+- generic [ref=f39e3]:
+  - banner [ref=f39e4]:
+    - link "Co-Cart home" [ref=f39e5] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=f39e12]: Co-Cart
+    - navigation "Dashboard navigation" [ref=f39e13]:
+      - link "Browse Carts" [ref=f39e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f39e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f39e16] [cursor=pointer]:
+        - /url: /messages
+    - link "Account Settings" [ref=f39e17] [cursor=pointer]:
+      - /url: /settings
+      - generic [aria-hidden] [ref=f39e18]: DS
+      - generic [ref=f39e19]: Demo Shopper
+  - generic [ref=f39e20]:
+    - generic [ref=f39e22]:
+      - paragraph [ref=f39e23]: ACCOUNT PROFILE
+      - heading "Account & Settings" [level=1] [ref=f39e24]
+      - paragraph [ref=f39e25]: Manage your profile, sign-in email, and notification preferences.
+    - generic [ref=f39e26]:
+      - generic [ref=f39e27]:
+        - generic [ref=f39e28]:
+          - generic [ref=f39e29]:
+            - heading "Personal Information" [level=2] [ref=f39e30]
+            - generic [ref=f39e31]: Public in Carts
+          - generic [ref=f39e32]:
+            - generic [aria-hidden] [ref=f39e33]: DS
+            - generic [ref=f39e34]:
+              - heading "Demo Shopper" [level=3] [ref=f39e35]
+              - paragraph [ref=f39e36]: demo@example.test
+              - generic [ref=f39e37]: Private location · Amherst, MA
+          - generic [ref=f39e38]:
+            - generic [ref=f39e39]:
+              - generic [ref=f39e40]: Full Name
+              - textbox "Full Name" [ref=f39e41]: Demo Shopper
+            - generic [ref=f39e42]:
+              - generic [ref=f39e43]: Private Location
+              - textbox "Private Location" [ref=f39e44]: Amherst, MA
+              - generic [ref=f39e45]: Only you can view this location.
+          - generic [ref=f39e47]:
+            - generic [ref=f39e48]: Sign-in Email
+            - textbox "Sign-in Email" [ref=f39e49]: demo@example.test
+            - generic [ref=f39e50]: Your sign-in email changes only after you confirm the email sent by Supabase.
+            - generic [ref=f39e51]: Email-change verification is still being verified. The email shown above remains the confirmed sign-in address until Supabase completes confirmation.
+            - button "Change Sign-in Email" [disabled] [ref=f39e52]
+        - generic [ref=f39e53]:
+          - button "Save Profile" [ref=f39e54] [cursor=pointer]
+          - generic [ref=f39e55]:
+            - button "Sign Out" [ref=f39e56] [cursor=pointer]
+            - button "Delete Account" [ref=f39e57] [cursor=pointer]
+      - generic [ref=f39e58]:
+        - region "Your Co-Cart activity" [ref=f39e59]:
+          - heading "Your Co-Cart activity" [level=2] [ref=f39e60]
+          - paragraph [ref=f39e61]: Based on contributions recorded across your carts.
+          - generic [ref=f39e62]:
+            - generic [ref=f39e63]:
+              - text: Total contributions
+              - heading "$22.00" [level=3] [ref=f39e64]
+            - generic [ref=f39e65]:
+              - text: Average contribution
+              - heading "$11.00" [level=3] [ref=f39e66]
+            - generic [ref=f39e67]:
+              - text: Average rating
+              - heading "4.5 / 5" [level=3] [ref=f39e68]
+          - generic [ref=f39e69]: Contributions are amounts members recorded for carts; they are not verified spending or savings.
+        - generic [ref=f39e70]:
+          - heading "Notification Preferences" [level=2] [ref=f39e71]
+          - generic [ref=f39e72]:
+            - generic [ref=f39e73]:
+              - strong [ref=f39e74]: Courier arrival SMS
+              - paragraph [ref=f39e75]: Alert when Co-Cart order is marked as delivered
+            - checkbox "Courier arrival SMS" [ref=f39e76]
+          - generic [ref=f39e77]:
+            - generic [ref=f39e78]:
+              - strong [ref=f39e79]: Nearby carts opened
+              - paragraph [ref=f39e80]: Alert when users within 10mi initiate a Co-Cart
+            - checkbox "Nearby carts opened" [checked] [ref=f39e81]
+          - generic [ref=f39e82]:
+            - generic [ref=f39e83]:
+              - strong [ref=f39e84]: Direct Messages
+              - paragraph [ref=f39e85]: Alerts when direct messages are recieved
+            - checkbox "Direct Messages" [checked] [ref=f39e86]
+          - button "Save Preferences" [ref=f39e87] [cursor=pointer]

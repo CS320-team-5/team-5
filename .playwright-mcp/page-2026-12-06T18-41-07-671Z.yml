@@ -1,0 +1,83 @@
+- main [ref=f41e3]:
+  - generic [ref=f41e4]:
+    - link "Co-Cart home" [ref=f41e5] [cursor=pointer]:
+      - /url: /dashboard
+      - generic [ref=f41e12]: Co-Cart
+    - navigation "Dashboard navigation" [ref=f41e13]:
+      - link "Browse Carts" [ref=f41e14] [cursor=pointer]:
+        - /url: /dashboard
+      - link "Start a Cart" [ref=f41e15] [cursor=pointer]:
+        - /url: /create
+      - link "My Carts" [ref=f41e16] [cursor=pointer]:
+        - /url: /messages
+    - status [ref=f41e17] [cursor=pointer]: Loading account…
+  - generic [ref=f41e19]:
+    - generic [ref=f41e20]:
+      - heading "Start a Cart" [level=1] [ref=f41e21]
+      - generic [ref=f41e22]: Set up a shared order so others can add to your cart.
+    - generic [ref=f41e23]:
+      - generic [ref=f41e24]:
+        - generic [ref=f41e25]:
+          - generic [ref=f41e26]: 1. Store or Restaurant
+          - textbox "1. Store or Restaurant" [ref=f41e27]:
+            - /placeholder: Search a business, branch, or address
+          - paragraph [ref=f41e28]:
+            - text: Location suggestions by
+            - link "Photon" [ref=f41e29] [cursor=pointer]:
+              - /url: https://photon.komoot.io/
+            - text: · OpenStreetMap contributors. You can also enter a location manually.
+        - status [ref=f41e30]: Loading store suggestions…
+      - generic [ref=f41e31]:
+        - text: 2. Order Minimum & Your Share
+        - generic [ref=f41e32]:
+          - generic [ref=f41e33]:
+            - text: Cart target minimum
+            - generic [ref=f41e34]:
+              - generic [ref=f41e35]: $
+              - spinbutton "Cart target minimum" [ref=f41e36]
+          - generic [ref=f41e37]:
+            - text: What you plan to contribute
+            - generic [ref=f41e38]:
+              - generic [ref=f41e39]: $
+              - spinbutton "What you plan to contribute" [ref=f41e40]
+        - generic [ref=f41e43]:
+          - text: Future cart participants need to add
+          - generic [ref=f41e44]: $0.00
+          - text: to reach the target.
+      - generic [ref=f41e45]:
+        - generic [ref=f41e46]:
+          - generic [ref=f41e47]: 3. Pickup Location (Common Spot)
+          - textbox "3. Pickup Location (Common Spot)" [ref=f41e48]:
+            - /placeholder: Search an address, building, or landmark
+          - paragraph [ref=f41e49]:
+            - text: Location suggestions by
+            - link "Photon" [ref=f41e50] [cursor=pointer]:
+              - /url: https://photon.komoot.io/
+            - text: · OpenStreetMap contributors. You can also enter a location manually.
+        - region "Cart pickup map location" [ref=f41e51]:
+          - generic [ref=f41e52]:
+            - generic [ref=f41e53]: Cart pickup map location
+            - button "Clear pin" [disabled] [ref=f41e54]
+          - generic [ref=f41e55]:
+            - generic:
+              - generic [ref=f41e56]:
+                - button "Zoom in" [ref=f41e57] [cursor=pointer]: +
+                - button "Zoom out" [ref=f41e58] [cursor=pointer]: −
+              - generic [ref=f41e59]:
+                - link "Leaflet" [ref=f41e60] [cursor=pointer]:
+                  - /url: https://leafletjs.com
+                - text: "| ©"
+                - link "OpenStreetMap" [ref=f41e65] [cursor=pointer]:
+                  - /url: https://www.openstreetmap.org/copyright
+                - text: contributors
+          - paragraph [ref=f41e66]: Pan and zoom, then click to place or move the pin.
+        - button "Use my current location for pickup" [ref=f41e67] [cursor=pointer]
+        - generic [ref=f41e68]: Choose a suggested place, adjust its pin, or enter a custom public pickup description. Editing the description clears its pin to prevent mismatched location data.
+      - generic [ref=f41e69]:
+        - generic [ref=f41e70]: 4. Deadline
+        - textbox "4. Deadline" [ref=f41e71]
+      - generic [ref=f41e72]:
+        - generic [ref=f41e73]: 5. Notes (Optional)
+        - textbox "5. Notes (Optional)" [ref=f41e74]:
+          - /placeholder: e.g. Ordering one large pizza, will text when courier arrives
+      - button "Check for matching carts" [disabled] [ref=f41e75]
