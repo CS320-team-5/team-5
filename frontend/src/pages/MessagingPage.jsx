@@ -4,6 +4,7 @@ import { MapPin, Send, ShoppingBasket } from 'lucide-react'
 import {
   confirmCartPayment, getCartMembers, getCartMessages, getMyMessageCarts,
   getMyProfile, getPublicUser, sendCartMessage, updateMyContribution,
+  updateCartMessage, deleteCartMessage,
 } from '../services/message'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
@@ -26,6 +27,11 @@ function MessagingPage() {
   const [payment, setPayment] = useState(null)
   // Chat data is keyed by cart so responses for cart A cannot appear in cart B.
   const [messagesByCart, setMessagesByCart] = useState({})
+  const [editingMessage, setEditingMessage] = useState(null)
+  const [messageBusy, setMessageBusy] = useState({})
+  const [messageErrors, setMessageErrors] = useState({})
+  const messageMutations = useRef({})
+  const messageVersions = useRef({})
   const [names, setNames] = useState({})
   const [drafts, setDrafts] = useState({})
   const [loadingCarts, setLoadingCarts] = useState(true)
@@ -103,24 +109,40 @@ function MessagingPage() {
     setLoadingChat(true)
     let readingMessages = false
     const refresh = async () => {
-      if (readingMessages) return
+      if (readingMessages || messageMutations.current[selectedId]) return
       readingMessages = true
+      const versionAtStart = messageVersions.current[selectedId] ?? 0
+      const isCurrent = () =>
+        active &&
+        versionAtStart === (messageVersions.current[selectedId] ?? 0)
       try {
         const received = await getCartMessages(selectedId)
-        if (active) {
+        if (isCurrent()) {
           setMessagesByCart(previous => {
             const existing = previous[selectedId] ?? []
-            const receivedIds = new Set(received.map(message => message.messageid))
-            const local = existing.filter(message =>
-              message.localStatus === 'pending' || message.localStatus === 'failed' ||
-              (message.localStatus === 'awaiting-sync' && !receivedIds.has(message.messageid))
+            const receivedIds = new Set(
+              received.map(message => message.messageid)
             )
-            return { ...previous, [selectedId]: [...received, ...local] }
+            const local = existing.filter(message =>
+              message.localStatus === 'pending' ||
+              message.localStatus === 'failed' ||
+              (
+                message.localStatus === 'awaiting-sync' && !receivedIds.has(message.messageid)
+              )
+            )
+            return {
+              ...previous,
+              [selectedId]: [...received, ...local],
+            }
           })
           setChatError('')
         }
-      } catch (reason) { if (active) setChatError(reason.message) }
-      finally { readingMessages = false; if (active) setLoadingChat(false) }
+      } catch (error) {
+        if (isCurrent()) setChatError(error.message)
+      } finally {
+        readingMessages = false
+        if (active) setLoadingChat(false)
+      }
     }
     let readingMembers = false
     async function refreshMembers() {
@@ -307,6 +329,56 @@ function MessagingPage() {
     }))
     sendMessage(message.messagetext)
   }
+  async function changeMessage(message, text = null) {
+    const targetCartId = message.cartid
+    if (
+      !canSend ||
+      message.userid !== profile?.userid ||
+      targetCartId !== selectedId ||
+      messageMutations.current[targetCartId]
+    ) return
+    if (text !== null && !text.trim()) return
+    if (text === null && !window.confirm('Delete this message?')) return
+    messageMutations.current[targetCartId] = true
+    messageVersions.current[targetCartId] =
+      (messageVersions.current[targetCartId] ?? 0) + 1
+
+    setMessageBusy(previous => ({ ...previous, [targetCartId]: true }))
+    setMessageErrors(previous => ({ ...previous, [targetCartId]: '' }))
+
+    try {
+      const updated = text === null
+        ? await deleteCartMessage(message.messageid)
+        : await updateCartMessage(message.messageid, text)
+      setMessagesByCart(previous => ({
+        ...previous,
+        [targetCartId]: text === null
+          ? (previous[targetCartId] ?? []).filter(
+              item => item.messageid !== message.messageid
+            )
+          : (previous[targetCartId] ?? []).map(
+              item => item.messageid === message.messageid ? updated : item
+            ),
+      }))
+      setEditingMessage(previous =>
+        previous?.cartid === targetCartId &&
+        previous.messageid === message.messageid
+          ? null
+          : previous
+      )
+    } catch (error) {
+      setMessageErrors(previous => ({
+        ...previous,
+        [targetCartId]: error.message || 'Could not change this message.',
+      }))
+    } finally {
+      messageVersions.current[targetCartId] =
+        (messageVersions.current[targetCartId] ?? 0) + 1
+
+      delete messageMutations.current[targetCartId]
+      setMessageBusy(previous => ({ ...previous, [targetCartId]: false }))
+    }
+  }
 
   const memberIds = new Set([cart?.owneruserid, ...members.map(member => member.userid)].filter(Boolean))
   const listMembers = [...memberIds].map(id => {
@@ -455,6 +527,8 @@ function MessagingPage() {
             </div></div>
             {!loadingCarts && routeId && (!validId || !cart) && !error && <p role="alert">This cart conversation is not available to your account.</p>}
             {chatError && <p role="alert">{chatError}</p>}
+              {messageErrors[selectedId] && (
+                  <p role="alert">{messageErrors[selectedId]}</p>)}
               <div className="message-list" role="log" aria-labelledby="chat-title" tabIndex={0} ref={messageList} onScroll={event => {
                 const element = event.currentTarget
                 wasNearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48
@@ -467,7 +541,60 @@ function MessagingPage() {
                   <span className="other-account-initials avatar" aria-hidden="true">{initialsFor(name)}</span>
                   <div className="message-content">
                     <small className="message-meta"><strong>{name}</strong> {formatTime(message.timestamp)}</small>
-                    <p className="message-bubble">{message.messagetext}</p>
+                    {editingMessage?.cartid === selectedId &&
+                      editingMessage.messageid === message.messageid ? (
+                        <form onSubmit={event => {
+                          event.preventDefault()
+                          void changeMessage(message, editingMessage.text)
+                        }}>
+                          <input
+                            aria-label="Edit message"
+                            maxLength={2000}
+                            required
+                            value={editingMessage.text}
+                            onChange={event => setEditingMessage(previous => ({
+                              ...previous,
+                              text: event.target.value,
+                            }))}
+                          />
+                          <button
+                            type="submit"
+                            disabled={messageBusy[selectedId] || !editingMessage.text.trim()}
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            disabled={messageBusy[selectedId]}
+                            onClick={() => setEditingMessage(null)}
+                          >
+                            Cancel
+                          </button>
+                        </form>
+                      ) : (
+                        <p className="message-bubble">{message.messagetext}</p>
+                      )}
+                      {own && canSend && !message.localStatus && (
+                        <div className="message-actions">
+                          <button
+                            type="button"
+                            disabled={messageBusy[selectedId]}
+                            onClick={() => setEditingMessage({
+                              ...message,
+                              text: message.messagetext,
+                            })}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={messageBusy[selectedId]}
+                            onClick={() => changeMessage(message)}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     {message.localStatus === 'pending' && <small>Sending…</small>}
                     {message.localStatus === 'failed' && <small role="alert">
                       Not sent: {message.failureReason || 'Request failed.'}{' '}
