@@ -627,6 +627,7 @@ function MessagingPage() {
                   <p role="alert">{messageErrors[selectedId]}</p>)}
                   {cart && currentPage.nextCursor && (
                     <button
+                      className="load-older-messages"
                       type="button"
                       disabled={currentPage.loading || messageBusy[selectedId]}
                       onClick={loadOlderMessages}
@@ -650,7 +651,7 @@ function MessagingPage() {
                     <small className="message-meta"><strong>{name}</strong> {formatTime(message.timestamp)}</small>
                     {editingMessage?.cartid === selectedId &&
                       editingMessage.messageid === message.messageid ? (
-                        <form onSubmit={event => {
+                        <form className="message-edit-form" onSubmit={event => {
                           event.preventDefault()
                           void changeMessage(message, editingMessage.text)
                         }}>
@@ -694,6 +695,7 @@ function MessagingPage() {
                             Edit
                           </button>
                           <button
+                            className="message-delete-button"
                             type="button"
                             disabled={messageBusy[selectedId]}
                             onClick={() => changeMessage(message)}
