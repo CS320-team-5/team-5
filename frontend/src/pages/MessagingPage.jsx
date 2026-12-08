@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { MapPin, Send, ShoppingBasket } from 'lucide-react'
 import {
   confirmCartPayment, getCartMembers, getCartMessages, getMyMessageCarts,
   getMyProfile, getPublicUser, sendCartMessage, updateMyContribution,
-  updateCartMessage, deleteCartMessage,
+  updateCartMessage, deleteCartMessage, getCartMessagePage,
 } from '../services/message'
+import {compareMessages, messageCursor, readMessageWindow,} from '../services/messageWindow'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
 import AppHomeLink from '../components/AppHomeLink'
@@ -27,6 +28,11 @@ function MessagingPage() {
   const [payment, setPayment] = useState(null)
   // Chat data is keyed by cart so responses for cart A cannot appear in cart B.
   const [messagesByCart, setMessagesByCart] = useState({})
+  const [messagePages, setMessagePages] = useState({})
+  const messageStarts = useRef({})
+  const historyScroll = useRef(null)
+  const messageReads = useRef({})
+  const suppressAutoScroll = useRef(false)
   const [editingMessage, setEditingMessage] = useState(null)
   const [messageBusy, setMessageBusy] = useState({})
   const [messageErrors, setMessageErrors] = useState({})
@@ -51,6 +57,7 @@ function MessagingPage() {
   const ownContribution = members.find(member => member.userid === profile?.userid)
   const draft = drafts[selectedId] ?? ''
   const messages = messagesByCart[selectedId] ?? []
+  const currentPage = messagePages[selectedId] ?? {}
   const canSend = canMessage(cart)
   const percentage = cart?.minimumamount ? Math.round(Number(cart.currentamount) / Number(cart.minimumamount) * 100) : 0
   const [contribution, setContribution] = useState('')
@@ -107,40 +114,57 @@ function MessagingPage() {
     if (!validId || loadingCarts || cartId == null) return
     let active = true
     setLoadingChat(true)
-    let readingMessages = false
     const refresh = async () => {
-      if (readingMessages || messageMutations.current[selectedId]) return
-      readingMessages = true
+      if (
+        messageReads.current[selectedId] ||
+        messageMutations.current[selectedId]
+      ) return
+      messageReads.current[selectedId] = true
       const versionAtStart = messageVersions.current[selectedId] ?? 0
       const isCurrent = () =>
         active &&
         versionAtStart === (messageVersions.current[selectedId] ?? 0)
       try {
-        const received = await getCartMessages(selectedId)
+        const result = await readMessageWindow(
+          cursor => getCartMessagePage(selectedId, cursor),
+          messageStarts.current[selectedId],
+          isCurrent,
+        )
         if (isCurrent()) {
+          if (!messageStarts.current[selectedId] && result.items.length) {
+            messageStarts.current[selectedId] =
+              messageCursor(result.items[0])
+          }
           setMessagesByCart(previous => {
             const existing = previous[selectedId] ?? []
             const receivedIds = new Set(
-              received.map(message => message.messageid)
+              result.items.map(message => message.messageid)
             )
             const local = existing.filter(message =>
               message.localStatus === 'pending' ||
               message.localStatus === 'failed' ||
               (
-                message.localStatus === 'awaiting-sync' && !receivedIds.has(message.messageid)
+                message.localStatus === 'awaiting-sync' &&
+                !receivedIds.has(message.messageid)
               )
             )
             return {
               ...previous,
-              [selectedId]: [...received, ...local],
+              [selectedId]: [...result.items, ...local],
             }
           })
+
+          setMessagePages(previous => ({
+            ...previous,
+            [selectedId]: { nextCursor: result.nextCursor },
+          }))
+
           setChatError('')
         }
       } catch (error) {
         if (isCurrent()) setChatError(error.message)
       } finally {
-        readingMessages = false
+        delete messageReads.current[selectedId]
         if (active) setLoadingChat(false)
       }
     }
@@ -191,11 +215,12 @@ function MessagingPage() {
     const selectionChanged = previous.cartId !== selectedId
     const added = [...ids].some(id => !previous.ids.has(id))
     previousVisibleMessages.current = { cartId: selectedId, ids }
-    if (messageList.current && (selectionChanged || scrollAfterSend.current || (added && wasNearBottom.current))) {
+    if (!suppressAutoScroll.current && messageList.current && (selectionChanged || scrollAfterSend.current || (added && wasNearBottom.current))) {
       messageList.current.scrollTop = messageList.current.scrollHeight
       wasNearBottom.current = true
     }
     scrollAfterSend.current = false
+    suppressAutoScroll.current = false
   }, [messages, selectedId])
   async function saveContribution(event) {
     event.preventDefault()
@@ -379,6 +404,77 @@ function MessagingPage() {
       setMessageBusy(previous => ({ ...previous, [targetCartId]: false }))
     }
   }
+  async function loadOlderMessages() {
+    const targetCartId = selectedId
+    const cursor = currentPage.nextCursor
+    if (
+      !cursor ||
+      messageReads.current[targetCartId] ||
+      messageMutations.current[targetCartId]
+    ) return
+    messageReads.current[targetCartId] = true
+    const versionAtStart = messageVersions.current[targetCartId] ?? 0
+    setMessagePages(previous => ({
+      ...previous,
+      [targetCartId]: { ...previous[targetCartId], loading: true },
+    }))
+    setMessageErrors(previous => ({ ...previous, [targetCartId]: '' }))
+    try {
+      const page = await getCartMessagePage(targetCartId, cursor)
+      if (
+        versionAtStart !== (messageVersions.current[targetCartId] ?? 0)
+      ) return
+      const list = messageList.current
+      if (list?.dataset.cartId === String(targetCartId)) {
+        suppressAutoScroll.current = true
+        historyScroll.current = {
+          cartId: targetCartId,
+          height: list.scrollHeight,
+          top: list.scrollTop,
+        }
+      }
+      if (page.items.length) {
+        messageStarts.current[targetCartId] =
+          messageCursor(page.items[0])
+      }
+      setMessagesByCart(previous => {
+        const byId = new Map(
+          [...page.items, ...(previous[targetCartId] ?? [])]
+            .map(message => [String(message.messageid), message])
+        )
+        return {
+          ...previous,
+          [targetCartId]: [...byId.values()].sort(compareMessages),
+        }
+      })
+
+      setMessagePages(previous => ({
+        ...previous,
+        [targetCartId]: { nextCursor: page.next_cursor },
+      }))
+    } catch (error) {
+      setMessageErrors(previous => ({
+        ...previous,
+        [targetCartId]: error.message || 'Could not load earlier messages.',
+      }))
+    } finally {
+      delete messageReads.current[targetCartId]
+
+      setMessagePages(previous => ({
+        ...previous,
+        [targetCartId]: { ...previous[targetCartId], loading: false },
+      }))
+    }
+  }
+  useLayoutEffect(() => {
+    const snapshot = historyScroll.current
+    const list = messageList.current
+    if (snapshot && snapshot.cartId === selectedId && list) {
+      list.scrollTop =
+        snapshot.top + list.scrollHeight - snapshot.height
+    }
+    historyScroll.current = null
+  }, [messages, selectedId])
 
   const memberIds = new Set([cart?.owneruserid, ...members.map(member => member.userid)].filter(Boolean))
   const listMembers = [...memberIds].map(id => {
@@ -529,7 +625,18 @@ function MessagingPage() {
             {chatError && <p role="alert">{chatError}</p>}
               {messageErrors[selectedId] && (
                   <p role="alert">{messageErrors[selectedId]}</p>)}
-              <div className="message-list" role="log" aria-labelledby="chat-title" tabIndex={0} ref={messageList} onScroll={event => {
+                  {cart && currentPage.nextCursor && (
+                    <button
+                      type="button"
+                      disabled={currentPage.loading || messageBusy[selectedId]}
+                      onClick={loadOlderMessages}
+                    >
+                      {currentPage.loading
+                        ? 'Loading earlier messages…'
+                        : 'Load earlier messages'}
+                    </button>
+                  )}
+              <div className="message-list" role="log" aria-labelledby="chat-title" tabIndex={0} data-cart-id={selectedId} ref={messageList} onScroll={event => {
                 const element = event.currentTarget
                 wasNearBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48
               }}>
