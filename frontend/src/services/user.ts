@@ -52,3 +52,19 @@ export async function updateCurrentUser(
 export async function deleteCurrentUser(accessToken: string): Promise<void> {
   await userRequest(accessToken, "/api/user/me", { method: "DELETE" });
 }
+
+export type PublicUser = {
+  userid: number;
+  name: string | null;
+};
+
+export async function getPublicUser(
+  userId: number,
+  signal?: AbortSignal,
+): Promise<PublicUser> {
+  const response = await fetch(`/api/user/${userId}`, { signal });
+  if (!response.ok) {
+    throw new Error(`Could not load public profile (${response.status}).`);
+  }
+  return response.json();
+}

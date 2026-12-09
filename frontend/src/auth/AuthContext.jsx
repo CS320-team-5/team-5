@@ -2,12 +2,26 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getSession } from '../services/auth'
 
-const AuthContext = createContext({ session: null, status: 'loading', error: null })
+/**
+ * @typedef {Object} AuthState
+ * @property {import('@supabase/supabase-js').Session | null} session
+ * @property {'loading' | 'ready' | 'error'} status
+ * @property {unknown} error
+ */
+
+/** @type {AuthState} */
+const initialAuth = {
+  session: null,
+  status: 'loading',
+  error: null,
+}
+
+const AuthContext = createContext(initialAuth)
 
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(null)
-  const [status, setStatus] = useState('loading')
-  const [error, setError] = useState(null)
+  const [session, setSession] = useState(initialAuth.session)
+  const [status, setStatus] = useState(initialAuth.status)
+  const [error, setError] = useState(initialAuth.error)
 
   useEffect(() => {
     let active = true

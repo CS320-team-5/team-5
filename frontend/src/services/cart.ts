@@ -10,6 +10,7 @@ export type CreateCartInput = {
   notes: string | null;
   pickup_latitude?: string | null;
   pickup_longitude?: string | null;
+  title?: string | null;
 };
 
 export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
@@ -84,9 +85,11 @@ export type ApiCart = {
   storeid: number;
   owneruserid: number;
   location: string | null;
+  notes?: string | null;
   deadline: string;
   minimumamount: string;
   currentamount: string;
+  title?: string | null;
 }
 
 export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
@@ -98,18 +101,21 @@ export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
   return response.json();
 }
 
-export function toCard(cart: ApiCart): CartDetails{
+export function toCard(cart: ApiCart): CartDetails {
   return {
-  id: cart.cartid,
-  owner: `User ${cart.owneruserid}`,
-  store: `Store ${cart.storeid}`,
-  pickupLocation: cart.location ?? "Pickup location pending",
-  timeLeft: Math.max(
-    0,
-    Math.ceil((Date.parse(cart.deadline) - Date.now()) / 60_000),
-  ),
-  threshold: parseFloat(cart.minimumamount),
-  curr: Number(cart.currentamount),
-  openSpots: 0,
- };
+    id: cart.cartid,
+    storeId: cart.storeid,
+    notes: cart.notes ?? "",
+    owner: `User ${cart.owneruserid}`,
+    title: cart.title?.trim() || `Cart #${cart.cartid}`,
+    store: `Store ${cart.storeid}`,
+    pickupLocation: cart.location ?? "Pickup location pending",
+    timeLeft: Math.max(
+      0,
+      Math.ceil((Date.parse(cart.deadline) - Date.now()) / 60_000),
+    ),
+    threshold: Number(cart.minimumamount),
+    curr: Number(cart.currentamount),
+    openSpots: 0,
+  };
 }

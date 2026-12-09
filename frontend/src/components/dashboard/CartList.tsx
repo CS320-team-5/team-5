@@ -59,7 +59,10 @@ export function CartList({
         </div>
         <div className="details-row">
           <div>
-            <div className="store-title">{cartDetails.store}</div>
+           <div className="store-title">
+              {cartDetails.title || `Cart #${cartDetails.id}`}
+            </div>
+            <div className="info-text small-font">#{cartDetails.store.toLowerCase()}</div>
             <div className="info-text small-font">{cartDetails.pickupLocation}</div>
           </div>
           <div className="spots-left-text" style={oneSpotLeft ? {color: "#B5260B"} : undefined}>
@@ -100,7 +103,8 @@ export function CartList({
   }).concat(selectedCart ? [
     <div className="join-dialog-backdrop" key="join-dialog">
       <section className="join-dialog" role="dialog" aria-modal="true" aria-labelledby="join-dialog-title">
-        <h2 id="join-dialog-title">Join {selectedCart.store}</h2>
+        <h2 id="join-dialog-title">
+          Join {selectedCart.title || `Cart #${selectedCart.id}`}</h2>
         <p>Enter a positive contribution amount.</p>
         <form onSubmit={submitJoin}>
           <label htmlFor="join-contribution">Your contribution ($)</label>

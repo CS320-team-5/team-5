@@ -9,6 +9,7 @@ def test_create_cart_rejects_negative_amount():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             location="Amherst",
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="-1.00",
@@ -20,6 +21,7 @@ def test_create_cart_rejects_invalid_store_id():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=0,
+            title="Test Cart",
             location="Amherst",
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="25.00",
@@ -31,6 +33,7 @@ def test_create_cart_rejects_long_location():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             location="A" * 256,
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="25.00",
@@ -53,6 +56,7 @@ def test_create_cart_rejects_zero_minimum():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             location="Amherst",
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="0.00",
@@ -64,6 +68,7 @@ def test_create_cart_requires_positive_owner_contribution():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="25.00",
             owneramount="0.00",
@@ -74,6 +79,7 @@ def test_create_cart_requires_owner_contribution():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="25.00",
         )
@@ -83,6 +89,7 @@ def test_create_cart_requires_deadline():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             location="Amherst",
             minimumamount="25.00",
             owneramount="1.00",
@@ -93,6 +100,7 @@ def test_create_cart_rejects_deadline_without_timezone():
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             location="Amherst",
             deadline="2026-12-01T18:00:00",
             minimumamount="25.00",
@@ -103,6 +111,7 @@ def test_create_cart_rejects_deadline_without_timezone():
 def test_create_cart_accepts_valid_data():
     cart = CartCreate(
         storeid=1,
+        title="Test Cart",
         location="Amherst",
         deadline="2026-12-01T18:00:00-05:00",
         minimumamount="25.00",
@@ -122,6 +131,7 @@ def test_update_cart_rejects_nonpositive_minimum(amount):
 def test_create_cart_accepts_long_pickup_description_and_coordinate_pair():
     cart = CartCreate(
         storeid=1,
+        title="Test Cart",
         location="Pickup point " * 12,
         pickup_latitude="42.123456",
         pickup_longitude="-71.123456",
@@ -147,6 +157,7 @@ def test_create_cart_rejects_invalid_pickup_coordinates(coordinates):
     with pytest.raises(ValidationError):
         CartCreate(
             storeid=1,
+            title="Test Cart",
             deadline="2026-12-01T18:00:00-05:00",
             minimumamount="25.00",
             owneramount="1.00",

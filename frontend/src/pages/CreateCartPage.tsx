@@ -1,16 +1,44 @@
 import '../styles/createcart.css';
 import '../styles/theme.css';
 import Banner from '../components/Banner';
-import { useEffect, useState } from "react";
+import { useState, useRef, useEffect} from "react";
 import { createCart } from "../services/cart";
-import { createStore, type StoreInput } from "../services/store";
-
-type StoreOption = {
-  storeid: number;
-  enterprisename: string;
-};
+import StoreTagSelector from "../components/StoreTagSelector";
+import type { StoreTag } from "../services/store";
+import { useAuth } from "../auth/AuthContext";
+import { getCurrentUser } from "../services/user";
 
 export function CreateCartPage() {
+  const { session, status: authStatus } = useAuth();
+  const accessToken = session?.access_token;
+  const [title, setTitle] = useState("");
+  const [titleLoading, setTitleLoading] = useState(true);
+  const titleEdited = useRef(false);
+
+  useEffect(() => {
+    if (authStatus === "loading") return;
+    const controller = new AbortController();
+    const token = accessToken;
+    async function loadDefaultTitle() {
+      try {
+        const profile = token
+          ? await getCurrentUser(token, controller.signal)
+          : null;
+        if (controller.signal.aborted || titleEdited.current) return;
+        const name = profile?.name?.trim();
+        setTitle(name ? `${name.slice(0, 93)}'s Cart` : "My Cart");
+      } catch {
+        if (!controller.signal.aborted && !titleEdited.current) {
+          setTitle("My Cart");
+        }
+      } finally {
+        if (!controller.signal.aborted) setTitleLoading(false);
+      }
+    }
+    void loadDefaultTitle();
+    return () => controller.abort();
+  }, [accessToken, authStatus]);
+
   const d = new Date();
   /** Simply accepts a number, turns it into a string, and pads the start with 0s */
   const format = (n: number): string => n.toString().padStart(2, '0');
@@ -43,6 +71,10 @@ export function CreateCartPage() {
       setSubmitError("");
       setSubmitSuccess("");
       const formData = new FormData(e.currentTarget);
+      const title = String(formData.get("title") ?? "").trim();
+      if (!title || title.length > 100) {setSubmitError("Enter a cart title between 1 and 100 characters.");
+        return;
+      }
       const storeid = Number(formData.get("store"));
       const location = String(formData.get("location-input") ?? "").trim();
       const deadline = new Date(
@@ -85,6 +117,7 @@ export function CreateCartPage() {
       setIsSubmitting(true);
       try {
         const cart = await createCart({
+          title,
           storeid,
           location,
           deadline: deadline.toISOString(),
@@ -92,7 +125,7 @@ export function CreateCartPage() {
           owneramount: startingAmount,
           notes: notes || null,
         });
-        setSubmitSuccess(`Cart ${cart.cartid} created successfully.`);
+        setSubmitSuccess(`"${cart.title || title}" was created successfully.`);
       } catch (error) {
         setSubmitError(
           error instanceof Error
@@ -103,86 +136,11 @@ export function CreateCartPage() {
         setIsSubmitting(false);
       }
     };
-  const [stores, setStores] = useState<StoreOption[]>([]);
-  const [storesLoading, setStoresLoading] = useState(true);
-  const [storeError, setStoreError] = useState("");
+  const [selectedStore, setSelectedStore] = useState<StoreTag | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
-  const [storeName, setStoreName] = useState("");
-  const [selectedStoreId, setSelectedStoreId] = useState<number | null>(null);
-  const [newStoreType, setNewStoreType] = useState<StoreInput["storetype"]>("restaurant");
-  const [newStoreAddress, setNewStoreAddress] = useState("");
-  const [newStoreMinimum, setNewStoreMinimum] = useState("");
-  const [isAddingStore, setIsAddingStore] = useState(false);
-  const [addStoreError, setAddStoreError] = useState("");
-  const [showNewStore, setShowNewStore] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function loadStores() {
-      try {
-        const response = await fetch("/api/store", {
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          throw new Error("Could not load stores.");
-        }
-        const data: StoreOption[] = await response.json();
-        setStores(data);
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setStoreError(
-            error instanceof Error ? error.message : "Could not load stores."
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setStoresLoading(false);
-        }
-      }
-    }
-    loadStores();
-    return () => controller.abort();
-  }, []);
-  async function handleAddStore() {
-    if (isAddingStore) return;
-    setAddStoreError("");
-    const name = storeName.trim();
-    const minimum = newStoreMinimum.trim();
-    if (!name || name.length > 100) {
-      setAddStoreError("Enter a store name between 1 and 100 characters.");
-      return;
-    }
-    if (
-      !/^\d+([.]\d{1,2})?$/.test(minimum) ||
-      Number(minimum) > 99999999.99
-    ) {
-      setAddStoreError("Enter a valid delivery minimum, such as 0 or 30.00.");
-      return;
-    }
-    setIsAddingStore(true);
-    try {
-      const store = await createStore({
-        enterprisename: name,
-        storetype: newStoreType,
-        address: newStoreAddress.trim() || null,
-        minimumorderamount: minimum,
-      });
-      setStores((previous) => [...previous, store]);
-      setStoreName(store.enterprisename);
-      setSelectedStoreId(store.storeid);
-      setShowNewStore(false);
-    } catch (error) {
-      setAddStoreError(
-        error instanceof Error ? error.message : "Could not add the store."
-      );
-    } finally {
-      setIsAddingStore(false);
-    }
-  }
-const storeSearch = storeName.trim().toLowerCase();
-const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.enterprisename.toLowerCase().includes(storeSearch)).slice(0, 5) : [];
-  return (
+    return (
     <main id="create-cart-page">
       <Banner />
       <br /><br />
@@ -195,112 +153,27 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
           <div>
             <form action="" method="get" id="cart-form" onSubmit={handleFormSubmit}>
               <div className="form-text">
-                <label htmlFor="store-input">1. Store or Restaurant</label>
-                  <input
-                    type="text"
-                    id="store-input"
-                    name="store-name"
-                    value={storeName}
-                    maxLength={100}
-                    placeholder="Search or enter a store name"
-                    className="general-text"
-                    required
-                    disabled={isAddingStore}
-                    onChange={(event) => {
-                      setStoreName(event.target.value);
-                      setSelectedStoreId(null);
-                      setAddStoreError("");
-                      setShowNewStore(false);
-                    }}
-                  />
-                {/* The existing cart submission reads this selected store ID. */}
+                <label htmlFor="cart-title">Cart Title</label>
                 <input
-                  type="hidden"
-                  name="store"
-                  value={selectedStoreId ?? ""}
+                  id="cart-title"
+                  name="title"
+                  type="text"
+                  value={title}
+                  onChange={(event) => {
+                    titleEdited.current = true;
+                    setTitle(event.target.value);
+                  }}
+                  placeholder={titleLoading ? "Loading your cart title..." : "Name your cart"}
+                  disabled={titleLoading || isSubmitting}
+                  maxLength={100}
+                  required
                 />
-                {storesLoading && <p role="status">Loading store suggestions...</p>}
-                {storeError && <p role="alert">{storeError}</p>}
-                {selectedStoreId === null && storeName.trim() && (
-                  <div aria-label="Matching stores" className="store-suggestions">
-                    {matchingStores.map((store) => (
-                      <button
-                        key={store.storeid}
-                        type="button"
-                        onClick={() => {
-                          setStoreName(store.enterprisename);
-                          setSelectedStoreId(store.storeid);
-                          setShowNewStore(false);
-                        }}
-                      >
-                        {store.enterprisename}
-                      </button>
-                    ))}
-                    {!storesLoading && storeSearch.length >= 2 && matchingStores.length === 0 && !storeError && (
-                      <p>This store is not listed yet.</p>
-                    )}
-                  </div>
-                )}
-                    {selectedStoreId === null && storeName.trim() && (
-                      <button className="store-toggle" type="button" disabled={isAddingStore}
-                        aria-expanded={showNewStore} onClick={() => {
-                          setShowNewStore((previous) => !previous);
-                          setAddStoreError("");
-                        }}
-                      >
-                        {showNewStore ? "Cancel adding store" : "Add a new store"}
-                      </button>
-                    )}
-                    {selectedStoreId === null && showNewStore && storeName.trim() && (
-                      <div className="new-store-panel">
-                        <p>Enter the new store's details below.</p>
-                      <label htmlFor="new-store-type">Store category</label>
-                      <select
-                        id="new-store-type"
-                        value={newStoreType}
-                        onChange={(event) =>
-                          setNewStoreType(event.target.value as StoreInput["storetype"])
-                        }
-                      >
-                        <option value="restaurant">Restaurant</option>
-                        <option value="groceries">Groceries</option>
-                        <option value="electronics">Electronics</option>
-                        <option value="etc">Other</option>
-                      </select>
-                      <label htmlFor="new-store-address">
-                        Store address (optional for online stores)
-                      </label>
-                      <input
-                        id="new-store-address"
-                        type="text"
-                        maxLength={255}
-                        value={newStoreAddress}
-                        onChange={(event) => setNewStoreAddress(event.target.value)}
-                      />
-                      <label htmlFor="new-store-minimum">
-                        Store delivery minimum ($)
-                      </label>
-                      <input
-                        id="new-store-minimum"
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={newStoreMinimum}
-                        onChange={(event) => setNewStoreMinimum(event.target.value)}
-                      />
-                      {addStoreError && <p role="alert">{addStoreError}</p>}
-                      <button
-                        type="button"
-                        onClick={handleAddStore}
-                        disabled={isAddingStore}
-                      >
-                        {isAddingStore ? "Adding store..." : "Add this store"}
-                      </button>
-                    </div>
-                  )}
-                {selectedStoreId !== null && (
-                  <p role="status">Store selected: {storeName}</p>
-                )}
+              </div>
+              <div className="form-text">
+                <StoreTagSelector
+                  value={selectedStore}
+                  onChange={setSelectedStore}
+                />
               </div>
               <div className="form-text" id="price-section">
                 2. Order Minimum & Your Share
@@ -375,7 +248,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                   placeholder="e.g. Ordering one large pizza, will text when courier arrives"
                 />
               </div>{submitError && <p role="alert">{submitError}</p>}{submitSuccess && <p role="status">{submitSuccess}</p>}
-              <button id="submitBtn" type="submit" disabled={isSubmitting || selectedStoreId === null}>
+              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null}>
                 {isSubmitting ? "Creating cart..." : "Create Cart"}
               </button>
             </form>
