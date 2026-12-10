@@ -30,7 +30,7 @@ def test_create_cart_calls_owner_function(cart_row, session):
     session.user_id = 7
     session.db.rpc.return_value.execute.return_value.data = [row]
     result = cart_service.create_cart(
-        body=CartCreate(storeid=1, title="Test Cart", location="Amherst",deadline="2026-12-01T18:00:00-05:00",minimumamount="25.00",owneramount="10.50",
+        body=CartCreate(storeid=1, title="My Cart", location="Amherst",deadline="2026-12-01T18:00:00-05:00",minimumamount="25.00",owneramount="10.50",
         ),
         session=session,
     )
