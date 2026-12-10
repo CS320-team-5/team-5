@@ -13,7 +13,11 @@ class CartBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str | None = Field(default=None, max_length=100)
     storeid: int = Field(gt=0)
-    title: str | None = Field(default=None, max_length=100)
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+    @field_validator("title", mode="before")
+    @classmethod
+    def clean_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
     location: str | None = Field(default=None, max_length=255)
     pickup_latitude: Decimal | None = Field(default=None, ge=Decimal("-90"), le=Decimal("90"), max_digits=9, decimal_places=6)
     pickup_longitude: Decimal | None = Field(default=None, ge=Decimal("-180"), le=Decimal("180"), max_digits=9, decimal_places=6)
@@ -43,6 +47,11 @@ class CartCreate(CartBase):
 class CartUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     storeid: int | None = Field(default=None, gt=0)
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+    @field_validator("title", mode="before")
+    @classmethod
+    def clean_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
     notes: str | None = Field(default=None, max_length=500)
     location: str | None = Field(default=None, max_length=255)
     pickup_latitude: Decimal | None = Field(default=None, ge=Decimal("-90"), le=Decimal("90"), max_digits=9, decimal_places=6)

@@ -240,3 +240,24 @@
   opacity: 0.6;
   cursor: wait;
 }
+
+#create-cart-page #cart-title {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid #dce3ee;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #203047;
+  font: inherit;
+}
+
+#create-cart-page #cart-title:focus-visible {
+  outline: 2px solid #00855b;
+  outline-offset: 2px;
+}
+
+#create-cart-page #cart-title:disabled {
+  opacity: 0.65;
+}

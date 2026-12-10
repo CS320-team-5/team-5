@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from supabase import Client
 
-from ..models.store import Store, StoreCreate, StoreUpdate
+from ..models.store import Store, StoreCreate, StoreUpdate, StoreTag, StoreTagCreate
 from ..repositories import store_repository as repository
 
 
@@ -60,3 +60,18 @@ def delete_store(db: Client, store_id: int) -> None:
 
     if not rows:
         raise HTTPException(409, "No deleted store returned")
+
+def list_store_tags(db: Client) -> list[StoreTag]:
+    rows = repository.list_store_tags(db)
+    return [StoreTag(**row) for row in rows]
+
+
+def get_or_create_store_tag(
+    db: Client, body: StoreTagCreate
+) -> StoreTag:
+    rows = repository.get_or_create_store_tag(
+        db, body.enterprisename
+    )
+    if not rows:
+        raise HTTPException(502, "No store tag returned")
+    return StoreTag(**rows[0])

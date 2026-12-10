@@ -86,9 +86,11 @@ export type ApiCart = {
   storeid: number;
   owneruserid: number;
   location: string | null;
+  notes?: string | null;
   deadline: string;
   minimumamount: string;
   currentamount: string;
+  title?: string | null;
   max_participant_count: number;
   curr_participant_count: number;
 }
@@ -104,21 +106,25 @@ export async function getActiveCart(signal?: AbortSignal, ownerId?: number): Pro
   return response.json();
 }
 
-export function toCard(cart: ApiCart, ownerName = "Cart owner"): CartDetails{
+export function toCard(cart: ApiCart, ownerName = "Cart owner"): CartDetails {
   return {
-  id: cart.cartid,
-  owner: ownerName,
-  ownerId: cart.owneruserid,
-  store: `Store ${cart.storeid}`,
-  pickupLocation: cart.location ?? "Pickup location pending",
-  timeLeft: Math.max(
-    0,
-    Math.ceil((Date.parse(cart.deadline) - Date.now()) / 60_000),
-  ),
-  threshold: parseFloat(cart.minimumamount),
-  curr: Number(cart.currentamount),
-  openSpots: Math.max(
-    0,
-    cart.max_participant_count - cart.curr_participant_count,
-  ),}
+    id: cart.cartid,
+    storeId: cart.storeid,
+    notes: cart.notes ?? "",
+    owner: ownerName,
+    ownerId: cart.owneruserid,
+    title: cart.title?.trim() || `Cart #${cart.cartid}`,
+    store: `Store ${cart.storeid}`,
+    pickupLocation: cart.location ?? "Pickup location pending",
+    timeLeft: Math.max(
+      0,
+      Math.ceil((Date.parse(cart.deadline) - Date.now()) / 60_000),
+    ),
+    threshold: Number(cart.minimumamount),
+    curr: Number(cart.currentamount),
+    openSpots: Math.max(
+      0,
+      cart.max_participant_count - cart.curr_participant_count,
+    ),
+  };
 }

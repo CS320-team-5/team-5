@@ -8,15 +8,18 @@ import theme from "../../styles/theme.module.css";
 // @ts-ignore
 import "../../styles/dashboard.css";
 import { ShoppingCartPlus } from "lucide-react";
+import type { ReactNode } from "react";
 
 export function DashboardContent({
   cartList,
   filterList,
   onJoined,
+  searchControls,
 }: {
   cartList: CartDetails[];
   filterList: string[];
   onJoined: (cartId: React.Key, amount: number) => void;
+  searchControls?: ReactNode;
 }) {
   return (
     <div className="dashboard-page">
@@ -42,7 +45,7 @@ export function DashboardContent({
         </div>
         <br />
         <div id="filter-list">
-          <FilterList filterList={filterList} />
+          {searchControls ?? <FilterList filterList={filterList} />}
         </div>
         <br />
         <div id="cart-list">

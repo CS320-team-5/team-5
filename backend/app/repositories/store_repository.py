@@ -88,3 +88,14 @@ def delete_store_record(db: Client, store_id: int):
         .eq("storeid", store_id)
         .select("storeid")
     )
+
+def list_store_tags(db: Client):
+    return execute_query(
+        db.rpc("list_store_tags", {})
+    )
+
+
+def get_or_create_store_tag(db: Client, name: str):
+    return execute_query(
+        db.rpc("get_or_create_store_tag", {"p_name": name})
+    )

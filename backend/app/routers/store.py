@@ -3,12 +3,25 @@ from supabase import Client
 
 from ..dependencies.auth import AuthSession, get_auth_session
 from ..database import get_supabase
-from ..models.store import Store, StoreCreate, StoreUpdate
+from ..models.store import Store, StoreCreate, StoreUpdate ,StoreTag, StoreTagCreate
 from ..services import store_service as service
 
 
 router = APIRouter(prefix="/api/store", tags=["Store"])
 
+
+@router.get("/tags", response_model=list[StoreTag])
+def list_store_tags(
+    db: Client = Depends(get_supabase),
+):
+    return service.list_store_tags(db)
+
+@router.post("/tags", response_model=StoreTag)
+def get_or_create_store_tag(
+    body: StoreTagCreate,
+    session: AuthSession = Depends(get_auth_session),
+):
+    return service.get_or_create_store_tag(session.db, body)
 
 # POST /api/store
 @router.post("", response_model=Store, status_code=201)

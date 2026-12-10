@@ -1,5 +1,7 @@
 export type CartDetails = {
   id: React.Key,
+  storeId?: number,
+  notes?: string,
   owner: string,
   ownerId?: number,
   timeLeft: number,
@@ -8,4 +10,5 @@ export type CartDetails = {
   openSpots: number,
   threshold: number,
   curr: number
+  title?: string;
 };

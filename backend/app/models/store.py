@@ -1,6 +1,6 @@
 from decimal import Decimal
-
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+import re
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 def _validate_coordinate_pair(model: BaseModel, *, partial: bool = False):
@@ -65,3 +65,20 @@ class StoreUpdate(BaseModel):
 class Store(StoreCreate):
     """Full store record returned to the frontend."""
     storeid: int = Field(gt=0)
+
+class StoreTagCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enterprisename: str = Field(min_length=1, max_length=100)
+    @field_validator("enterprisename", mode="before")
+    @classmethod
+    def clean_tag_name(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("Tag name must be text")
+        value = re.sub(r"^[\s#]+", "", value)
+        return " ".join(value.split())
+
+
+class StoreTag(BaseModel):
+    storeid: int = Field(gt=0)
+    enterprisename: str
+    active_cart_count: int = Field(default=0, ge=0)
