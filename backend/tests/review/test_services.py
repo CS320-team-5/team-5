@@ -24,7 +24,7 @@ def test_create_review(db, saved_review, monkeypatch):
     payload = ReviewCreate(targetuserid=1, authoruserid=2, rating=5, commentbody="Great!")
 
     assert service.create_review(db, payload) == saved_review
-    fake_create.assert_called_once_with(db, payload.model_dump())
+    fake_create.assert_called_once_with(db, payload.model_dump(exclude={"timeStamp"}))
 
 
 def test_get_reviews(db, saved_review, monkeypatch):

@@ -3,6 +3,215 @@
 Run pending SQL manually in Supabase SQL Editor. Each entry records its own
 state and verification result.
 
+## Pending — public community review list
+
+Run this block in Supabase SQL Editor to show reviews above the review form.
+The function returns the public display name, star rating, and optional
+comment. It returns up to six rows per page so the app can display five and
+detect whether there is another page. The existing table has no review date
+column, so the list is ordered by review ID, highest first.
+
+```sql
+begin;
+
+create or replace function public.get_public_profile_reviews(
+    p_targetuserid integer,
+    p_page integer
+)
+returns table (reviewid integer, author_name text, rating smallint, commentbody text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select r.reviewid,
+           coalesce(nullif(pg_catalog.btrim(author.name), ''), 'Co-Cart member'),
+           r.rating,
+           r.commentbody::text
+    from public.review r
+    join public.users target on target.userid = r.targetuserid
+        and target.status = true and target.deleted_at is null
+    left join public.users author on author.userid = r.authoruserid
+        and author.status = true and author.deleted_at is null
+    where r.targetuserid = p_targetuserid
+    order by r.reviewid desc
+    limit 6
+    offset ((greatest(p_page::bigint, 1) - 1) * 5);
+$$;
+
+revoke all on function public.get_public_profile_reviews(integer, integer)
+    from public, anon, authenticated;
+grant execute on function public.get_public_profile_reviews(integer, integer)
+    to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+```
+
+## Pending — public profile participation totals
+
+Run this block in Supabase SQL Editor, including if you applied the previous
+three-column version. Public profiles receive the number of
+carts actively joined as a non-owner, the number of positive contributions,
+their average, the number of carts currently owned, and the number of ended
+carts owned or actively joined. A cart counts as ended when its deadline has
+passed, matching the private profile. Contributions count on carts
+the member owns or actively participates in, including ended carts.
+
+```sql
+begin;
+
+drop function if exists public.get_public_user_activity(integer);
+
+create function public.get_public_user_activity(p_userid integer)
+returns table (
+    joined bigint,
+    contribution_count bigint,
+    average_contribution numeric,
+    hosted bigint,
+    ended bigint
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    with member_carts as (
+        select c.cartid from public.cart c where c.owneruserid = p_userid
+        union
+        select p.cartid from public.cartparticipant p
+        where p.userid = p_userid and p.status = 'Active'
+    )
+    select count(*) filter (where not activity.owned),
+           count(activity.contribution),
+           avg(activity.contribution),
+           count(*) filter (where activity.owned),
+           count(*) filter (where activity.ended)
+    from (
+        select c.owneruserid is not distinct from p_userid as owned,
+               c.deadline <= pg_catalog.now() as ended,
+               case when p.amountcontributed > 0
+                         and p.amountcontributed < 'Infinity'::numeric
+                         and pg_catalog.isfinite(p.joindate)
+                    then p.amountcontributed end as contribution
+        from member_carts m
+        join public.cart c on c.cartid = m.cartid
+        left join public.cartparticipant p on p.cartid = m.cartid and p.userid = p_userid
+    ) activity
+    having exists (
+        select 1 from public.users u
+        where u.userid = p_userid and u.status = true and u.deleted_at is null
+    );
+$$;
+
+revoke all on function public.get_public_user_activity(integer) from public, anon, authenticated;
+grant execute on function public.get_public_user_activity(integer) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+```
+
+Verify by viewing the same public profile while signed in and signed out.
+The totals should agree for both viewers.
+
+## Pending — allow multiple reviews of the same member
+
+Run this in the Supabase SQL Editor after the profile ratings setup below.
+It removes the uniqueness rule that limited each author to one review per
+recipient. Each submitted review contributes to the recipient's rating totals.
+
+```sql
+begin;
+alter table public.review
+    drop constraint if exists review_author_target_unique;
+drop index if exists public.review_author_target_unique;
+commit;
+```
+
+After applying it, submit two reviews from the same account on the same profile
+and verify that the recipient's review count increases for each submission.
+
+## Pending — public profile rating totals and signed-in review inserts
+
+Run this block once in the project's Supabase SQL Editor. It uses the existing
+`public.review` table. If a reviewer and recipient already have duplicate
+rows, the unique index will stop the transaction and preserve those rows for
+manual review.
+
+```sql
+begin;
+
+alter table public.review enable row level security;
+
+create unique index if not exists review_author_target_unique
+    on public.review (authoruserid, targetuserid);
+
+revoke select, insert, update, delete on public.review from public, anon, authenticated;
+grant insert (authoruserid, targetuserid, rating, commentbody)
+    on public.review to authenticated;
+
+do $$
+declare
+    review_id_sequence text := pg_get_serial_sequence('public.review', 'reviewid');
+begin
+    if review_id_sequence is not null then
+        execute format('grant usage on sequence %s to authenticated', review_id_sequence);
+    end if;
+end
+$$;
+
+drop policy if exists review_allow_authenticated_insert on public.review;
+create policy review_allow_authenticated_insert on public.review
+    for insert to authenticated with check (true);
+
+drop policy if exists review_require_authenticated_author on public.review;
+create policy review_require_authenticated_author on public.review
+    as restrictive for insert to authenticated
+    with check (
+        authoruserid <> targetuserid
+        and rating between 1 and 5
+        and exists (
+            select 1 from public.users u
+            where u.userid = review.authoruserid
+                and u.authid = (select auth.uid())
+                and u.status = true
+                and u.deleted_at is null
+        )
+    );
+
+drop policy if exists review_keep_rows_private on public.review;
+create policy review_keep_rows_private on public.review
+    as restrictive for select to anon, authenticated using (false);
+
+create or replace function public.profile_rating_counts(p_targetuserid integer)
+returns bigint[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select array(
+        select count(r.rating)
+        from pg_catalog.generate_series(1, 5) as stars(rating)
+        left join public.review r
+            on r.targetuserid = p_targetuserid and r.rating = stars.rating
+        group by stars.rating
+        order by stars.rating
+    );
+$$;
+
+revoke all on function public.profile_rating_counts(integer) from public, anon, authenticated;
+grant execute on function public.profile_rating_counts(integer) to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
+```
+
+After applying it, submit a rating from a signed-in test account and open the
+recipient's public profile while signed out. The rating should appear in the
+recipient's public totals. A second review from the same account should return
+HTTP 409. Individual review rows should be inaccessible to both API roles.
+
 ## Applied 2026-12-04 — delete disposable carts 1, 5, and 8
 
 This deletes only the named carts and their `message` and `cartparticipant`

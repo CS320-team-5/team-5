@@ -2,6 +2,7 @@ import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
 import { useState, type FormEvent } from 'react';
 import { joinCart } from '../../services/cart';
+import { Link } from "react-router";
 
 /** Render the current cart data as cards. */
 export function CartList({
@@ -51,7 +52,9 @@ export function CartList({
         <div className="details-row">
           <div className="other-account-pill">
             <div className="other-account-initials">{initials}</div>
-              {cartDetails.owner}
+            {cartDetails.ownerId === undefined ? cartDetails.owner : (
+              <Link className="cart-owner-link" to={`/profile/${cartDetails.ownerId}`}>{cartDetails.owner}</Link>
+            )}
           </div>
           <div className="timer-pill" style={nearDeadline ? {color: "#B5260B"} : undefined}>
             {cartDetails.timeLeft}m left

@@ -7,6 +7,7 @@ from .routers.cartparticipant import router as participant_router
 from .routers.message import router as message_router
 from .routers.statistics import router as statistic_router
 from .routers.store import router as store_router
+from .routers.review import router as review_router
 
 app = FastAPI()
 
@@ -16,6 +17,7 @@ app.include_router(participant_router)
 app.include_router(message_router)
 app.include_router(store_router)
 app.include_router(statistic_router)
+app.include_router(review_router)
 
 @app.get("/")
 def read_root():

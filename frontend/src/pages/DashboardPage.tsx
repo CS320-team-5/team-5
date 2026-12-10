@@ -3,10 +3,10 @@ import { DashboardContent } from '../components/dashboard/DashboardContent';
 import { sampleFilters } from '../data/dashboard';
 import { type CartDetails } from '../types/cart';
 import { getActiveCart, toCard } from '../services/cart';
+import { getPublicUser } from '../services/user';
 
 function DashboardPage() {
   const [results, setCartList] = useState<CartDetails[]>([]);
-  const [filters, setFilterList] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   useEffect (() => {
@@ -14,9 +14,19 @@ function DashboardPage() {
     async function loadCarts(){
       try{
         const carts = await getActiveCart(controller.signal);
+        const ownerIds = [...new Set(carts.map(cart => cart.owneruserid))];
+        const profiles = await Promise.allSettled(
+          ownerIds.map(id => getPublicUser(id, controller.signal)),
+        );
+        const ownerNames = new Map<number, string>();
+        for (const profile of profiles) {
+          if (profile.status === "fulfilled" && profile.value.name?.trim()) {
+            ownerNames.set(profile.value.userid, profile.value.name.trim());
+          }
+        }
 
         if(!controller.signal.aborted){
-          setCartList(carts.map(toCard))
+          setCartList(carts.map(cart => toCard(cart, ownerNames.get(cart.owneruserid))));
         }
       }
       catch(error:unknown){

@@ -1,0 +1,250 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, expect, test, vi } from "vitest";
+import App from "./App";
+import { AuthProvider } from "./auth/AuthContext";
+import { getSession } from "./services/auth";
+
+vi.mock("./services/auth", () => ({
+  getSession: vi.fn(),
+  authErrorMessage: vi.fn(),
+  signIn: vi.fn(),
+  signUp: vi.fn(),
+  signOut: vi.fn(),
+}));
+
+vi.mock("./lib/supabase", () => ({
+  supabase: { auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } },
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function openPage(path) {
+  render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+}
+
+test("a signed-out visitor sees public community activity without private account data", async () => {
+  getSession.mockResolvedValue(null);
+  const api = vi.fn(path => Promise.resolve(Response.json(
+    path === "/api/user/42"
+      ? { userid: 42, name: "Avery Tran", location: "Amherst" }
+      : path === "/api/reviews/42/ratings" ? [0, 0, 0, 3, 4]
+      : path === "/api/reviews/42?page=1" ? { reviews: [], has_next: false }
+      : { hosted: 2, ended: 1, joined: 6, contribution_count: 8, average_contribution: 24.21 },
+  )));
+  vi.stubGlobal("fetch", api);
+
+  openPage("/profile/42");
+
+  expect(await screen.findByRole("heading", { name: "Avery Tran" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Community activity" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Reviews" })).toBeTruthy();
+  expect((await screen.findByText("2")).closest("div").querySelector("dt").textContent).toContain("Total Carts Hosted");
+  expect(screen.getByText("1").closest("div").querySelector("dt").textContent).toContain("Ended Carts");
+  expect(await screen.findByText("7 reviews received")).toBeTruthy();
+  expect(await screen.findByText("$24.21")).toBeTruthy();
+  expect(screen.getByText("6").closest("div").querySelector("dt").textContent).toContain("Total Carts Joined");
+  expect(screen.getByText("8").closest("div").querySelector("dt").textContent).toContain("Total Contributions");
+  expect(screen.queryByRole("button", { name: "Submit review" })).toBeNull();
+  expect(screen.queryByText("Campus center")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Recent contributions" })).toBeNull();
+  expect(screen.queryByText("Amherst")).toBeNull();
+  expect(api.mock.calls.map(([path]) => path).sort()).toEqual([
+    "/api/reviews/42/ratings",
+    "/api/reviews/42?page=1",
+    "/api/user/42",
+    "/api/user/42/activity",
+  ]);
+});
+
+test.each([42, 7])("public profile uses the same activity for signed-in viewers (%s)", async accountUserId => {
+  getSession.mockResolvedValue({ access_token: "test-token", user: { id: "account-id" } });
+  const fixtures = {
+    "/api/user/42": { userid: 42, name: "Avery Tran" },
+    "/api/user/me": { userid: accountUserId, name: "Signed in", location: "Private address" },
+    "/api/reviews/42/ratings": [0, 0, 0, 3, 4],
+    "/api/reviews/42?page=1": { reviews: [], has_next: false },
+    "/api/user/42/activity": { hosted: 4, ended: 2, joined: 0, contribution_count: 1, average_contribution: 34.68 },
+  };
+  const api = vi.fn(async path => Response.json(fixtures[path]));
+  vi.stubGlobal("fetch", api);
+
+  openPage("/profile/42");
+
+  expect(await screen.findByRole("heading", { name: "Avery Tran" })).toBeTruthy();
+  expect(await screen.findByText("$34.68")).toBeTruthy();
+  expect(api.mock.calls.some(([path]) => path === "/api/message/carts" || path.endsWith("/participants"))).toBe(false);
+  if (accountUserId === 42) {
+    expect(await screen.findByText("7 reviews received")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Submit review" })).toBeNull();
+  } else {
+    expect(await screen.findByRole("button", { name: "Submit review" })).toBeTruthy();
+  }
+  expect(screen.queryByText("Private address")).toBeNull();
+});
+
+test("a signed-in visitor can submit multiple reviews and see the refreshed ratings", async () => {
+  getSession.mockResolvedValue({ access_token: "test-token", user: { id: "account-id" } });
+  const counts = [0, 0, 0, 0, 0];
+  const reviews = [];
+  const api = vi.fn(async (path, options) => {
+    if (path === "/api/user/42") return Response.json({ userid: 42, name: "Avery Tran" });
+    if (path === "/api/user/me") return Response.json({ userid: 7, name: "Sam" });
+    if (path === "/api/user/42/activity") return Response.json({ joined: 0, contribution_count: 0, average_contribution: null });
+    if (path === "/api/reviews/42/ratings") return Response.json(counts);
+    if (path === "/api/reviews/42?page=1") return Response.json({ reviews, has_next: true });
+    if (path === "/api/reviews/42?page=2") return Response.json({
+      reviews: [{ reviewid: 1, author_name: "Jordan", rating: 4, commentbody: "Easy pickup" }],
+      has_next: false,
+    });
+    if (path === "/api/reviews/42") {
+      const { rating, commentbody } = JSON.parse(options.body);
+      counts[rating - 1] += 1;
+      reviews.unshift({ reviewid: reviews.length + 2, author_name: "Sam", rating, commentbody });
+      return new Response(null, { status: 204 });
+    }
+    return Response.json([]);
+  });
+  vi.stubGlobal("fetch", api);
+  const user = userEvent.setup();
+
+  openPage("/profile/42");
+
+  await user.click(await screen.findByRole("radio", { name: "5 stars" }));
+  await user.type(screen.getByLabelText("Your review (optional)"), "Great experience");
+  await user.click(screen.getByRole("button", { name: "Submit review" }));
+
+  expect(await screen.findByText("Your review was submitted.")).toBeTruthy();
+  expect(await screen.findByText("1 review received")).toBeTruthy();
+  expect(await screen.findByText("Great experience")).toBeTruthy();
+  const [, request] = api.mock.calls.find(([path]) => path === "/api/reviews/42");
+  expect(request.method).toBe("POST");
+  expect(new Headers(request.headers).get("Authorization")).toBe("Bearer test-token");
+  expect(JSON.parse(request.body)).toEqual({ rating: 5, commentbody: "Great experience" });
+  expect(api.mock.calls.filter(([path]) => path === "/api/reviews/42/ratings")).toHaveLength(2);
+  expect(screen.getByLabelText("Your review (optional)").value).toBe("");
+
+  await user.click(screen.getByRole("radio", { name: "3 stars" }));
+  await user.click(screen.getByRole("button", { name: "Submit review" }));
+
+  expect(await screen.findByText("2 reviews received")).toBeTruthy();
+  expect(screen.getByText("4.0/5", { selector: "dd" })).toBeTruthy();
+  expect(api.mock.calls.filter(([path]) => path === "/api/reviews/42")).toHaveLength(2);
+  await user.click(await screen.findByRole("button", { name: "Next page" }));
+  expect(await screen.findByText("Easy pickup")).toBeTruthy();
+  expect(screen.getByRole("img", { name: "4 out of 5 stars" })).toBeTruthy();
+  expect(screen.queryByText("Great experience")).toBeNull();
+});
+
+test("settings loads and updates only the signed-in account", async () => {
+  getSession.mockResolvedValue({
+    access_token: "test-token",
+    user: { id: "account-id", email: "sam@example.test", created_at: "2025-01-01" },
+  });
+  const profile = { userid: 7, name: "Sam", location: null };
+  const settings = {
+    courier_arrival_sms: false,
+    nearby_cart_alerts: false,
+    member_direct_chat_alerts: false,
+  };
+  const api = vi.fn(async (path, options) => {
+    if (path === "/api/user/me") return Response.json({
+      ...profile,
+      ...(options.method === "PATCH" ? JSON.parse(options.body) : {}),
+    });
+    if (path === "/api/user/me/settings") return Response.json({
+      ...settings,
+      ...(options.method === "PATCH" ? JSON.parse(options.body) : {}),
+    });
+    return Response.json([]);
+  });
+  vi.stubGlobal("fetch", api);
+  const user = userEvent.setup();
+
+  openPage("/settings");
+
+  const name = await screen.findByLabelText("Full Name");
+  expect(name.value).toBe("Sam");
+  expect(screen.getByLabelText("Sign-in Email").value).toBe("sam@example.test");
+  expect(screen.getByRole("link", { name: "View public profile" }).getAttribute("href")).toBe("/profile/7");
+  await user.clear(name);
+  await user.type(name, "Sam Lee");
+  await user.click(await screen.findByRole("checkbox", { name: "Direct messages" }));
+  await user.click(screen.getByRole("button", { name: "Save Profile" }));
+  expect(await screen.findByText("Profile changes saved.")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Save Alert Preferences" }));
+  expect(await screen.findByText("Alert preferences saved.")).toBeTruthy();
+  const writes = api.mock.calls.filter(([, options]) => options.method === "PATCH");
+  expect(writes.map(([path, options]) => [path, JSON.parse(options.body)])).toEqual([
+    ["/api/user/me", { name: "Sam Lee", location: null }],
+    ["/api/user/me/settings", { member_direct_chat_alerts: true }],
+  ]);
+  expect(writes.every(([, options]) => new Headers(options.headers).get("Authorization") === "Bearer test-token")).toBe(true);
+});
+
+
+test("browse carts uses the owner's public name in the profile link", async () => {
+  getSession.mockResolvedValue(null);
+  const cart = {
+    cartid: 19,
+    owneruserid: 42,
+    storeid: 3,
+    deadline: "2099-01-01T12:00:00Z",
+    minimumamount: "20.00",
+    currentamount: "5.00",
+  };
+  const api = vi.fn(async path => Response.json(path === "/api/user/42"
+    ? { userid: 42, name: "Avery Tran" }
+    : [cart, { ...cart, cartid: 20 }]));
+  vi.stubGlobal("fetch", api);
+
+  openPage("/dashboard");
+
+  const links = await screen.findAllByRole("link", { name: "Avery Tran" });
+  expect(links.map(link => link.getAttribute("href"))).toEqual(["/profile/42", "/profile/42"]);
+  expect(api.mock.calls.filter(([path]) => path === "/api/user/42")).toHaveLength(1);
+});
+
+test("the private profile shows signed-in activity and changes the chart period", async () => {
+  getSession.mockResolvedValue({ access_token: "test-token", user: { id: "account-id" } });
+  const cart = { cartid: 12, storeid: 3, owneruserid: 7, status: "Active", deadline: "2099-12-17T12:00:00Z" };
+  const fixtures = {
+    "/api/user/me": { userid: 7, name: "RobertB", location: "Springfield" },
+    "/api/message/carts": [cart],
+    "/api/store": [{ storeid: 3, enterprisename: "Market" }],
+    "/api/cart/12/participants": [{ userid: 7, amountcontributed: "42.50", joindate: "2026-12-03" }],
+    "/api/user/me/reputation": [0, 0, 0, 1, 4],
+  };
+  const api = vi.fn(async path => Response.json(fixtures[path]));
+  vi.stubGlobal("fetch", api);
+  const user = userEvent.setup();
+
+  openPage("/profile");
+
+  expect(await screen.findByRole("heading", { name: "RobertB" })).toBeTruthy();
+  expect((await screen.findByRole("link", { name: "View Cart #12" })).getAttribute("href")).toBe("/messages/12");
+  expect(screen.getByRole("row", { name: /Market #12 \$42\.50/ })).toBeTruthy();
+  expect(screen.getByText("5 reviews received")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Weekly" }));
+  expect(screen.getByRole("button", { name: "Weekly" }).getAttribute("aria-pressed")).toBe("true");
+  expect(api.mock.calls.filter(([path]) => path !== "/api/store").every(([, options]) =>
+    new Headers(options.headers).get("Authorization") === "Bearer test-token")).toBe(true);
+});
+
+test("the private profile asks guests to log in before fetching activity", async () => {
+  getSession.mockResolvedValue(null);
+  const api = vi.fn();
+  vi.stubGlobal("fetch", api);
+
+  openPage("/profile");
+
+  expect(await screen.findByRole("heading", { name: /log in|sign in|welcome back/i })).toBeTruthy();
+  expect(api).not.toHaveBeenCalled();
+});

@@ -1,6 +1,7 @@
 export type CartDetails = {
   id: React.Key,
   owner: string,
+  ownerId?: number,
   timeLeft: number,
   store: string,
   pickupLocation: string,

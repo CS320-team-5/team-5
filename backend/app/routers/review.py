@@ -1,69 +1,40 @@
-
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Query, Response
 from supabase import Client
 
 from ..database import get_supabase
-from ..models.review import (
-    ReviewCreate,
-    ReviewUpdate,
-    ReviewResponse,
-)
+from ..dependencies.auth import AuthSession, get_auth_session
+from ..models.review import ProfileReviewCreate, PublicReviewPage
 from ..services import review as service
 
 
-router = APIRouter(prefix="/reviews", tags=["reviews"])
+router = APIRouter(prefix="/api/reviews", tags=["Reviews"])
 
 
-@router.post(
-    "",
-    response_model=ReviewResponse,
-    status_code=201
-)
-def create_review(
-    review: ReviewCreate,
-    db: Client = Depends(get_supabase)
+@router.get("/{user_id}/ratings", response_model=list[int])
+def get_rating_counts(
+    response: Response,
+    user_id: int = Path(gt=0),
+    db: Client = Depends(get_supabase),
 ):
-    return service.create_review(db, review)
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_rating_counts(db, user_id)
 
 
-@router.get(
-    "",
-    response_model=list[ReviewResponse]
-)
-def get_reviews(db: Client = Depends(get_supabase)):
-    return service.get_reviews(db)
-
-
-@router.get(
-    "/{review_id}",
-    response_model=ReviewResponse
-)
-def get_review(
-    review_id: int = Path(gt=0),
-    db: Client = Depends(get_supabase)
+@router.post("/{user_id}", status_code=204)
+def submit_profile_review(
+    review: ProfileReviewCreate,
+    user_id: int = Path(gt=0),
+    session: AuthSession = Depends(get_auth_session),
 ):
-    return service.get_review(db, review_id)
+    service.submit_profile_review(session, user_id, review)
 
 
-@router.patch(
-    "/{review_id}",
-    response_model=ReviewResponse
-)
-def update_review(
-    review: ReviewUpdate,
-    review_id: int = Path(gt=0),
-    db: Client = Depends(get_supabase)
+@router.get("/{user_id}", response_model=PublicReviewPage)
+def get_public_reviews(
+    response: Response,
+    user_id: int = Path(gt=0),
+    page: int = Query(default=1, ge=1, le=2147483647),
+    db: Client = Depends(get_supabase),
 ):
-    return service.update_review(db, review_id, review)
-
-
-@router.delete(
-    "/{review_id}",
-    status_code=204
-)
-def delete_review(
-    review_id: int = Path(gt=0),
-    db: Client = Depends(get_supabase)
-):
-    service.delete_review(db, review_id)
-    return Response(status_code=204)
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_public_reviews(db, user_id, page)
