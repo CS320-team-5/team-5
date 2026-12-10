@@ -93,8 +93,10 @@ export type ApiCart = {
   curr_participant_count: number;
 }
 
-export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
-  const response = await fetch("/api/cart?status=Active", { signal });
+export async function getActiveCart(signal?: AbortSignal, ownerId?: number): Promise<ApiCart[]> {
+  const query = new URLSearchParams({ status: "Active" });
+  if (ownerId !== undefined) query.set("owneruserid", String(ownerId));
+  const response = await fetch(`/api/cart?${query}`, { signal });
 
   if(!response.ok){
     throw new Error(`Could not load carts (${response.status}).`);
@@ -102,10 +104,11 @@ export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {
   return response.json();
 }
 
-export function toCard(cart: ApiCart): CartDetails{
+export function toCard(cart: ApiCart, ownerName = "Cart owner"): CartDetails{
   return {
   id: cart.cartid,
-  owner: `User ${cart.owneruserid}`,
+  owner: ownerName,
+  ownerId: cart.owneruserid,
   store: `Store ${cart.storeid}`,
   pickupLocation: cart.location ?? "Pickup location pending",
   timeLeft: Math.max(

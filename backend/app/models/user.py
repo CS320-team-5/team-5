@@ -21,3 +21,11 @@ class UserProfile(UserPublic):
     """Authenticated user's own profile, including private location."""
 
     location: str | None = None
+
+
+class PublicUserActivity(BaseModel):
+    joined: int
+    contribution_count: int
+    average_contribution: float | None
+    hosted: int | None = None
+    ended: int | None = None

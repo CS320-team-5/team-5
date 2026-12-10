@@ -11,6 +11,18 @@ import app.services.cart as cart_service
 
 FIXED_NOW = datetime(2026, 11, 1, 12, tzinfo=timezone.utc)
 
+
+def test_list_carts_ignores_database_columns(fake_db, cart_row):
+    query = fake_db.table.return_value
+    query.execute.return_value.data = [{**cart_row, "extra_database_column": None}]
+
+    carts = cart_service.get_all_carts(
+        db=fake_db, status="Active", storeid=None, owneruserid=None, location=None
+    )
+
+    assert [cart.cartid for cart in carts] == [cart_row["cartid"]]
+    assert "extra_database_column" not in carts[0].model_dump()
+
 # Checks that the owner passes the ownership check.
 def test_owner_can_edit_cart():
     cart = SimpleNamespace(owneruserid=1)

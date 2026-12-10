@@ -5,7 +5,7 @@ from httpx import RequestError
 from postgrest.exceptions import APIError
 from supabase import Client
 
-from ..models.user import UserProfile, UserPublic, UserUpdate
+from ..models.user import PublicUserActivity, UserProfile, UserPublic, UserUpdate
 from ..repositories import user as user_repository
 
 
@@ -92,3 +92,13 @@ def get_public_user(db: Client, user_id: int) -> UserPublic:
         raise HTTPException(status_code=404, detail="User not found")
 
     return UserPublic.model_validate(row)
+
+
+def get_public_user_activity(db: Client, user_id: int) -> PublicUserActivity:
+    try:
+        row = user_repository.get_public_user_activity(db, user_id)
+    except (APIError, RequestError) as error:
+        _raise_database_error(error)
+    if row is None:
+        raise HTTPException(status_code=404, detail="User activity not found")
+    return PublicUserActivity.model_validate(row)

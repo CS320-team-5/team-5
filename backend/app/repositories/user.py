@@ -36,3 +36,8 @@ def get_public_user(db: Client, user_id: int) -> dict | None:
         "get_public_user_profile", {"p_userid": user_id}
     ).execute().data
     return rows[0] if rows else None
+
+
+def get_public_user_activity(db: Client, user_id: int) -> dict | None:
+    rows = db.rpc("get_public_user_activity", {"p_userid": user_id}).execute().data
+    return rows[0] if rows else None

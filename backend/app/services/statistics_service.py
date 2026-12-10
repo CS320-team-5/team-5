@@ -1,6 +1,5 @@
 from datetime import datetime, timezone
 
-import numpy as np
 import pandas as pd
 from fastapi import HTTPException
 from httpx import RequestError
@@ -14,6 +13,7 @@ from app.models.statistics import (
     StatisticsUserResponse,
 )
 from app.repositories import statistics_repository as repository
+from app.repositories.review_repository import get_rating_counts
 
 
 def union(df1: pd.DataFrame, df2: pd.DataFrame) -> pd.DataFrame:
@@ -60,15 +60,9 @@ def to_dataframe(response) -> pd.DataFrame:
 
 def avg_rating_of_a_user(db: Client, user_id: int) -> float | None:
     try:
-        reviews = to_dataframe(
-            repository.get_review_table(db, target_user_id=user_id)
-        )
-        if reviews.empty or "rating" not in reviews:
-            return None
-        ratings = reviews["rating"].dropna()
-        if ratings.empty:
-            return None
-        return float(np.mean(ratings.to_numpy(dtype=float)))
+        counts = get_rating_counts(db, user_id)
+        total = sum(counts)
+        return sum(stars * count for stars, count in enumerate(counts, 1)) / total if total else None
     except Exception as error:
         error_handler(error)
 
