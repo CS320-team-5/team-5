@@ -210,7 +210,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
             <form action="" method="get" id="cart-form" onSubmit={handleFormSubmit}>
               <div className='form-text'>
                 <label htmlFor="cart-name">1. Cart Name</label>
-                  <input 
+                  <input
                     type="text"
                     id="cart-name-input"
                     name="cart-name"
@@ -383,7 +383,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                   <option value="Manstand"></option>
                 </datalist>
                 <div id="safety-container">
-                  <span><img src="/lock.svg" /></span>
+                  <span className="safety-icon" aria-hidden="true" />
                   <div className={theme["small-text"]}>Safety consideration: choose a public location to keep private addresses private.</div>
                   </div>
               </div>

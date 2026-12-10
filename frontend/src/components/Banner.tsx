@@ -1,16 +1,14 @@
-import { Link } from "react-router";
-// @ts-ignore
-import theme from "../styles/theme.module.css"; 
+import { Link, NavLink } from "react-router";
+import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 import AppHomeLink from "./AppHomeLink";
+import ThemeToggle from "./ThemeToggle";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentUser, type UserProfile } from "../services/user";
 import { useAuth } from "../auth/AuthContext";
-/**
- * Banner appearing on the Active Carts, Cart Creation, Messaging, and Settings pages
- */
-function Banner() {
+
+function BannerAccount() {
   const { session, status: authStatus } = useAuth();
   const accessToken = session?.access_token;
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -74,40 +72,53 @@ function Banner() {
     nameParts[0][0] +
     (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : "")
   ).toUpperCase();
+  return profileStatus === "loading" ? (
+    <div className={theme["account-pill"]} role="status">
+      Loading account…
+    </div>
+  ) : profileStatus === "error" ? (
+    <Link to="/settings" className={theme["account-pill"]}>
+      Account
+    </Link>
+  ) : profile ? (
+    <Link to="/settings" aria-label="Account Settings" className={theme["account-pill"]}>
+      <span className={theme["account-initials"]} aria-hidden="true">
+        {initials}
+      </span>
+      <span className={theme.name}>{displayName}</span>
+    </Link>
+  ) : (
+    <Link to="/login" className={theme["account-pill"]}>
+      Log In
+    </Link>
+  );
+}
+
+type BannerProps = {
+  publicLinks?: { navigation: ReactNode; account: ReactNode };
+};
+
+function Banner({ publicLinks }: BannerProps) {
   return (
-    <header className={theme["banner"]}>
+    <header id="banner" className={theme.banner}>
       <AppHomeLink label="Co-Cart home">
-        <ShoppingBasket color="var(--primary-green)"/>
-        <span className={theme["logo-title"]}>Co-Cart</span>
+        <ShoppingBasket color="var(--primary-green)" aria-hidden="true" />
+        <span id="logo-title" className={theme["logo-title"]}>Co-Cart</span>
       </AppHomeLink>
-      <nav className={theme["center-banner-part"]} aria-label="Dashboard navigation">
-        <Link className={theme["banner-button"]} to="/dashboard" aria-current="page">Browse Carts</Link>
-        <Link className={theme["banner-button"]} to="/create" aria-current="page">Start a Cart</Link>
-        <Link className={theme["banner-button"]} to="/messages" aria-current="page">My Carts</Link>
+      <nav id="center-banner-part" className={theme["center-banner-part"]} aria-label={publicLinks ? "Main navigation" : "Dashboard navigation"}>
+        {publicLinks?.navigation}
+        <NavLink className={theme["banner-button"]} to="/dashboard">Browse Carts</NavLink>
+        {!publicLinks && (
+          <>
+            <NavLink className={theme["banner-button"]} to="/create">Start a Cart</NavLink>
+            <NavLink className={theme["banner-button"]} to="/messages">My Carts</NavLink>
+          </>
+        )}
       </nav>
-      {profileStatus === "loading" ? (
-        <div className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} role="status">
-          Loading account...
-        </div>
-      ) : profileStatus === "error" ? (
-        <Link
-          className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} to="/settings">
-          Account
-        </Link>
-      ) : profile ? (
-        <Link
-          className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} to="/settings" aria-label="Account Settings">
-          <span className={theme["account-initials"]} aria-hidden="true">
-            {initials}
-          </span>
-          <span className={theme["name"]}>{displayName}</span>
-        </Link>
-      ) : (
-        <Link
-          className={`${theme["right-banner-part"]} ${theme["account-pill"]}`} to="/login">
-          Log In
-        </Link>
-      )}
+      <div id="right-banner-part" className={`${theme["right-banner-part"]} ${theme["banner-actions"]}`}>
+        <ThemeToggle />
+        {publicLinks ? publicLinks.account : <BannerAccount />}
+      </div>
     </header>
   );
 }

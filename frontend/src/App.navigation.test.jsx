@@ -51,6 +51,9 @@ test('clicking nav links changes the page', async () => {
   const user = userEvent.setup()
   renderApp()
 
+  expect(screen.getByRole('link', { name: 'How it works' }).getAttribute('href')).toBe('#how-it-works')
+  expect(screen.getByRole('link', { name: 'Log In' }).getAttribute('href')).toBe('/login')
+  expect(screen.getByRole('link', { name: 'Sign Up' }).getAttribute('href')).toBe('/signup')
   await user.click(screen.getByRole('link', { name: /browse carts/i }))
   expect(window.location.pathname).toBe('/dashboard')
   expect(screen.getByText('Active Community Carts')).toBeTruthy()
@@ -60,7 +63,7 @@ test('clicking nav links changes the page', async () => {
   expect(screen.getByText('Meet the delivery minimum, together.')).toBeTruthy()
 })
 
-test.each(['/settings', '/messages'])('signed-in logo on %s opens the dashboard', async path => {
+test.each(['/', '/settings', '/messages'])('signed-in logo on %s opens the dashboard', async path => {
   setSession(session)
   vi.stubGlobal('fetch', async url => Response.json(
     url === '/api/user/me' ? { userid: 1, name: 'Test User' } : [],
@@ -69,6 +72,9 @@ test.each(['/settings', '/messages'])('signed-in logo on %s opens the dashboard'
 
   await userEvent.click(screen.getByRole('link', { name: /co-?cart home/i }))
   expect(window.location.pathname).toBe('/dashboard')
+  const accountLink = await screen.findByRole('link', { name: 'Account Settings' })
+  expect(accountLink.getAttribute('href')).toBe('/settings')
+  expect(accountLink.textContent).toContain('Test User')
   expect(supabase.auth.signOut).not.toHaveBeenCalled()
 })
 

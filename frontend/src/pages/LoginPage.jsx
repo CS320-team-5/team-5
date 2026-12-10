@@ -14,6 +14,7 @@ import {
 import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 import GoogleIcon from "../components/GoogleIcon";
+import ThemeToggle from "../components/ThemeToggle";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -73,14 +74,15 @@ export default function LoginPage() {
   return (
     <main className="signup-page">
       <header className="signup-header">
-        <Link className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
+        <Link id="left-banner-part" className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)"/>
-          <span className={theme["logo-title"]}>Co-Cart</span>
+          <span id="logo-title" className={theme["logo-title"]}>Co-Cart</span>
         </Link>
 
-        <Link className="login-button" to="/signup">
-          Sign Up
-        </Link>
+        <div className={theme["banner-actions"]}>
+          <ThemeToggle />
+          <Link className="login-button" to="/signup">Sign Up</Link>
+        </div>
       </header>
 
       <div className="signup-content">
