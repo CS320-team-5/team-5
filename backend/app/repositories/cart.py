@@ -40,7 +40,7 @@ def has_other_participant_records(db: Client, cart: Cart) -> bool:
 
 def insert_cart(db: Client, values: dict):
     return execute_query(
-        db.rpc("create_cart_with_owner",{"p_storeid": values["storeid"], "p_location": values.get("location"),
+        db.rpc("create_cart_with_owner",{"p_storeid": values["storeid"],"p_title": (values.get("title") or "").strip() or "My Cart", "p_location": values.get("location"),
                 "p_deadline": values["deadline"], "p_minimumamount": values["minimumamount"], "p_notes": values.get("notes"),
                 "p_owner_amount": values["owneramount"],
                 "p_pickup_latitude": values.get("pickup_latitude"),

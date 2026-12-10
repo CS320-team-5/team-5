@@ -35,3 +35,23 @@ export const updateMyContribution = (id, amount) =>
     method: 'PATCH',
     body: JSON.stringify({ amountcontributed: amount }),
   })
+
+export const updateCartMessage = (id, text) =>
+  api(`/api/message/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ messagetext: text.trim() }),
+  }, 'Could not edit this message.')
+
+export const deleteCartMessage = (id) =>
+  api(`/api/message/${id}`, {
+    method: 'DELETE',
+  }, 'Could not delete this message.')
+
+export const getCartMessagePage = (id, cursor = null) => {
+  const query = new URLSearchParams({ limit: '50' })
+  if (cursor) {
+    query.set('before_timestamp', cursor.timestamp)
+    query.set('before_messageid', String(cursor.messageid))
+  }
+  return api(`/api/message/cart/${id}/page?${query}`)
+}

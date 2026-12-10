@@ -69,3 +69,33 @@ def list_message_carts(db: Client, user_id: int) -> list[dict]:
     joined = (db.table("cart").select(columns)
               .in_("cartid", participant_ids).execute().data) if participant_ids else []
     return sorted([*owned, *joined], key=lambda cart: cart["deadline"], reverse=True)
+
+def list_cart_message_page(
+    db: Client,
+    cart_id: int,
+    limit: int,
+    before_timestamp: str | None = None,
+    before_messageid: int | None = None,
+) -> tuple[list[dict], bool]:
+    query = (
+        db.table("message")
+        .select("messageid,cartid,userid,messagetext,timestamp")
+        .eq("cartid", cart_id)
+    )
+    if before_timestamp is not None:
+        query = query.or_(
+            f'timestamp.lt."{before_timestamp}",'
+            f'and(timestamp.eq."{before_timestamp}",'
+            f'messageid.lt.{before_messageid})'
+        )
+    rows = (
+        query
+        .order("timestamp", desc=True)
+        .order("messageid", desc=True)
+        .limit(limit + 1)
+        .execute()
+        .data
+    )
+    has_more = len(rows) > limit
+    messages = list(reversed(rows[:limit]))
+    return messages, has_more

@@ -11,6 +11,7 @@ CartTransition = Literal["Closed", "Completed", "Canceled"]
 
 class CartBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    title: str | None = Field(default=None, max_length=100)
     storeid: int = Field(gt=0)
     location: str | None = Field(default=None, max_length=255)
     pickup_latitude: Decimal | None = Field(default=None, ge=Decimal("-90"), le=Decimal("90"), max_digits=9, decimal_places=6)
