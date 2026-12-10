@@ -3,6 +3,7 @@ export type CartDetails = {
   storeId?: number,
   notes?: string,
   owner: string,
+  ownerId?: number,
   timeLeft: number,
   store: string,
   pickupLocation: string,

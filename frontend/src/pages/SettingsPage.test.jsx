@@ -20,6 +20,7 @@ vi.mock('../components/Banner', () => ({ default: () => <header>Banner</header> 
 vi.mock('../services/user', () => ({
   deleteCurrentUser: vi.fn(),
   getCurrentUser: vi.fn(),
+  getAccountApi: vi.fn(async () => null),
   updateCurrentUser: vi.fn(),
 }))
 vi.mock('../services/auth', () => ({

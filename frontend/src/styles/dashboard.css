@@ -93,6 +93,17 @@
   justify-content: space-between;
   gap: 8px;
 }
+.dashboard-page .cart-owner-link {
+  color: #000;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.dashboard-page .cart-owner-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
 .dashboard-page .other-account-pill,
 .dashboard-page .timer-pill {
   display: inline-flex;

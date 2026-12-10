@@ -36,6 +36,26 @@ def test_get_user(client, fake_db, monkeypatch):
     get_user.assert_called_once_with(fake_db, 12)
 
 
+def test_get_public_user_activity(client, fake_db):
+    app.dependency_overrides[get_supabase] = lambda: fake_db
+    fake_db.rpc.return_value.execute.return_value.data = [{
+        "joined": 2,
+        "contribution_count": 3,
+        "average_contribution": "18.50",
+        "hosted": 9,
+        "ended": 4,
+        "cartid": 99,
+    }]
+
+    response = client.get("/api/user/12/activity")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "joined": 2, "contribution_count": 3, "average_contribution": 18.50, "hosted": 9, "ended": 4,
+    }
+    fake_db.rpc.assert_called_once_with("get_public_user_activity", {"p_userid": 12})
+
+
 def test_update_current_user_uses_authenticated_session(
     authenticated_client, user_session, monkeypatch
 ):

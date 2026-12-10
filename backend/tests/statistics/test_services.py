@@ -19,12 +19,8 @@ def db():
 
 @pytest.fixture
 def reviews(monkeypatch):
-    rows = [
-        {"targetuserid": 1, "rating": 5},
-        {"targetuserid": 1, "rating": 3},
-    ]
     monkeypatch.setattr(
-        svc.repository, "get_review_table", Mock(return_value=response(rows))
+        svc, "get_rating_counts", Mock(return_value=[0, 0, 1, 0, 1])
     )
 
 
@@ -86,12 +82,12 @@ def test_to_dataframe():
 
 def test_average_rating_filters_target_user(db, reviews):
     assert svc.avg_rating_of_a_user(db, 1) == pytest.approx(4.0)
-    svc.repository.get_review_table.assert_called_once_with(db, target_user_id=1)
+    svc.get_rating_counts.assert_called_once_with(db, 1)
 
 
 def test_average_rating_empty(db, monkeypatch):
     monkeypatch.setattr(
-        svc.repository, "get_review_table", lambda *args, **kwargs: response([])
+        svc, "get_rating_counts", Mock(return_value=[0, 0, 0, 0, 0])
     )
     assert svc.avg_rating_of_a_user(db, 1) is None
 

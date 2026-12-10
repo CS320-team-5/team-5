@@ -1,130 +1,116 @@
 from unittest.mock import MagicMock
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
-from app.routers import review as review_router
 from app.database import get_supabase
+from app.dependencies.auth import AuthSession, get_auth_session
+from app.routers import review
 
 
 @pytest.fixture
-def saved_review():
-    return {"reviewid": 7, "targetuserid": 1, "authoruserid": 2, "rating": 5,
-            "commentbody": "Great!", "timeStamp": "2026-12-05T12:00:00Z"}
-
-
-@pytest.fixture
-def client():
+def api():
     app = FastAPI()
-    app.include_router(review_router.router)
-    fake_db = MagicMock()
-    app.dependency_overrides[get_supabase] = lambda: fake_db
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
+    app.include_router(review.router)
+    public_db = MagicMock()
+    app.dependency_overrides[get_supabase] = lambda: public_db
+    with TestClient(app) as client:
+        yield client, app, public_db
 
 
-def test_post_review_success(client, saved_review, monkeypatch):
-    fake = MagicMock(return_value=saved_review)
-    monkeypatch.setattr(review_router.service, "create_review", fake)
-    payload = {k: v for k, v in saved_review.items() if k != "reviewid"}
+def sign_in(app, db):
+    app.dependency_overrides[get_auth_session] = lambda: AuthSession(db, 2, "account", "token")
 
-    response = client.post("/reviews", json=payload)
-    assert response.status_code == 201
-    assert response.json() == saved_review
-    assert fake.call_args.args[1].model_dump(mode="json") == payload
+
+def test_public_rating_counts(api):
+    client, _, db = api
+    db.rpc.return_value.execute.return_value.data = [0, 0, 0, 2, 3]
+    response = client.get("/api/reviews/7/ratings")
+    assert response.status_code == 200
+    assert response.json() == [0, 0, 0, 2, 3]
+    assert response.headers["Cache-Control"] == "no-store"
+    db.rpc.assert_called_once_with("profile_rating_counts", {"p_targetuserid": 7})
+    db.table.assert_not_called()
+
+
+def test_rating_counts_report_unavailable_when_database_function_is_missing(api):
+    client, _, db = api
+    db.rpc.return_value.execute.side_effect = APIError({"code": "PGRST202", "message": "missing"})
+    assert client.get("/api/reviews/7/ratings").status_code == 503
+
+
+def test_public_reviews_limit_page_and_expose_only_display_fields(api):
+    client, _, db = api
+    rows = [
+        {"reviewid": review_id, "author_name": "Avery Tran", "rating": 4, "commentbody": None}
+        for review_id in range(10, 4, -1)
+    ]
+    db.rpc.return_value.execute.return_value.data = [{**row, "authoruserid": 42} for row in rows]
+
+    response = client.get("/api/reviews/7?page=2")
+
+    assert response.status_code == 200
+    assert response.json() == {"reviews": rows[:5], "has_next": True}
+    db.rpc.assert_called_once_with("get_public_profile_reviews", {"p_targetuserid": 7, "p_page": 2})
+    assert client.get("/api/reviews/7?page=0").status_code == 422
+
+
+def test_guest_cannot_submit_review(api):
+    client, _, db = api
+    assert client.post("/api/reviews/7", json={"rating": 5}).status_code == 401
+    db.table.assert_not_called()
+
+
+def test_review_uses_authenticated_client_without_selecting_private_rows(api):
+    client, app, public_db = api
+    db = MagicMock()
+    sign_in(app, db)
+    response = client.post("/api/reviews/7", json={"rating": 5, "commentbody": "  Great! "})
+    assert response.status_code == 204
+    assert not response.content
+    public_db.table.assert_not_called()
+    db.table.assert_called_once_with("review")
+    db.table.return_value.insert.assert_called_once_with({
+        "authoruserid": 2,
+        "targetuserid": 7,
+        "rating": 5,
+        "commentbody": "Great!",
+    }, returning="minimal")
+    db.table.return_value.select.assert_not_called()
 
 
 @pytest.mark.parametrize("payload", [
-    {"authoruserid": 2, "rating": 5},
-    {"targetuserid": 0, "authoruserid": 2, "rating": 5},
-    {"targetuserid": 1, "authoruserid": 2},
-    {"targetuserid": 1, "authoruserid": 2, "rating": 5, "unexpected": True},
+    {"rating": 0},
+    {"rating": 6},
+    {"rating": "5"},
+    {"rating": 5, "commentbody": "x" * 301},
+    {"rating": 5, "authoruserid": 4},
+    {"rating": 5, "targetuserid": 4},
 ])
-def test_post_review_invalid(client, payload):
-    assert client.post("/reviews", json=payload).status_code == 422
+def test_reject_invalid_review(api, payload):
+    client, app, db = api
+    sign_in(app, db)
+    assert client.post("/api/reviews/7", json=payload).status_code == 422
+    db.table.assert_not_called()
 
 
-def test_get_reviews_success(client, saved_review, monkeypatch):
-    fake = MagicMock(return_value=[saved_review])
-    monkeypatch.setattr(review_router.service, "get_reviews", fake)
-
-    response = client.get("/reviews")
-    assert response.status_code == 200
-    assert response.json() == [saved_review]
-    fake.assert_called_once()
+def test_reject_self_review(api):
+    client, app, db = api
+    sign_in(app, db)
+    assert client.post("/api/reviews/2", json={"rating": 5}).status_code == 403
+    db.table.assert_not_called()
 
 
-def test_get_reviews_empty(client, monkeypatch):
-    monkeypatch.setattr(review_router.service, "get_reviews", MagicMock(return_value=[]))
-    assert client.get("/reviews").json() == []
-
-
-def test_get_review_success(client, saved_review, monkeypatch):
-    fake = MagicMock(return_value=saved_review)
-    monkeypatch.setattr(review_router.service, "get_review", fake)
-
-    response = client.get("/reviews/7")
-    assert response.status_code == 200
-    assert response.json() == saved_review
-    assert fake.call_args.args[1] == 7
-
-
-@pytest.mark.parametrize("url", ["/reviews/0", "/reviews/-1", "/reviews/not-a-number"])
-def test_get_review_invalid_id(client, url):
-    assert client.get(url).status_code == 422
-
-
-def test_get_review_missing(client, monkeypatch):
-    monkeypatch.setattr(review_router.service, "get_review", MagicMock(side_effect=HTTPException(404, "Review not found")))
-    response = client.get("/reviews/999")
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Review not found"
-
-
-def test_patch_review_success(client, saved_review, monkeypatch):
-    updated = {**saved_review, "rating": 4}
-    fake = MagicMock(return_value=updated)
-    monkeypatch.setattr(review_router.service, "update_review", fake)
-
-    response = client.patch("/reviews/7", json={"rating": 4})
-    assert response.status_code == 200
-    assert response.json() == updated
-    assert fake.call_args.args[1] == 7
-    assert fake.call_args.args[2].model_dump(exclude_unset=True) == {"rating": 4}
-
-
-def test_patch_review_empty(client, monkeypatch):
-    monkeypatch.setattr(review_router.service, "update_review", MagicMock(side_effect=HTTPException(400, "No fields provided")))
-    response = client.patch("/reviews/7", json={})
-    assert response.status_code == 400
-    assert response.json()["detail"] == "No fields provided"
-
-
-def test_patch_review_invalid_id(client):
-    assert client.patch("/reviews/0", json={"rating": 4}).status_code == 422
-
-
-def test_patch_review_missing(client, monkeypatch):
-    monkeypatch.setattr(review_router.service, "update_review", MagicMock(side_effect=HTTPException(404, "Review not found")))
-    assert client.patch("/reviews/999", json={"rating": 4}).status_code == 404
-
-
-def test_delete_review_success(client, monkeypatch):
-    fake = MagicMock(return_value=None)
-    monkeypatch.setattr(review_router.service, "delete_review", fake)
-
-    response = client.delete("/reviews/7")
-    assert response.status_code == 204
-    assert response.content == b""
-    assert fake.call_args.args[1] == 7
-
-
-def test_delete_review_missing(client, monkeypatch):
-    monkeypatch.setattr(review_router.service, "delete_review", MagicMock(side_effect=HTTPException(404, "Review not found")))
-    assert client.delete("/reviews/999").status_code == 404
-
-
-def test_delete_review_invalid_id(client):
-    assert client.delete("/reviews/0").status_code == 422
+@pytest.mark.parametrize(("code", "status"), [
+    ("42501", 403),
+    ("23505", 409),
+    ("23503", 404),
+    ("XX000", 503),
+])
+def test_maps_database_errors(api, code, status):
+    client, app, db = api
+    sign_in(app, db)
+    db.table.return_value.insert.return_value.execute.side_effect = APIError({"code": code, "message": "failed"})
+    assert client.post("/api/reviews/7", json={"rating": 5}).status_code == status

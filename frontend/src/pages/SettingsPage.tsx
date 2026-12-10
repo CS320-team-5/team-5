@@ -4,11 +4,15 @@ import "../styles/settings.css";
 import "../styles/dashboard.css";
 import Banner from "../components/Banner"
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { getActiveCart } from "../services/cart";
 import { useAuth } from "../auth/AuthContext";
 import { authErrorMessage, requestEmailChange, signOut } from "../services/auth";
 import {
   deleteCurrentUser,
+  errorMessage,
+  getAccountApi,
+  type UserSettings,
   getCurrentUser,
   updateCurrentUser,
   type UserProfile,
@@ -195,7 +199,10 @@ export default function SettingsPage() {
           <section className="settings-card">
             <div className="card-header">
               <h2>Personal Information</h2>
-              <span className="badge">Public in Carts</span>
+              <div className="profile-settings-links">
+                <Link to="/profile">Your profile</Link>
+                <Link to={`/profile/${user.userid}`}>View public profile</Link>
+              </div>
             </div>
 
             <div className="profile-section">
@@ -292,66 +299,122 @@ export default function SettingsPage() {
 
         {/* RIGHT COLUMN */}
         <div className="settings-column right-column">
-          <section className="settings-card">
-            <div className="card-header">
-              <h2>Stats and Record</h2>
-            </div>
-
-            <div className="stat-card">
-              <span>Total Savings</span>
-              <h3>$148.50</h3>
-            </div>
-
-            <div className="stat-card">
-              <span>Completed Carts</span>
-              <h3>18 carts</h3>
-            </div>
-
-            <div className="stat-card">
-              <span>Average Rating</span>
-              <h3>4.79 / 5</h3>
-            </div>
-          </section>
-
-          <section className="settings-card">
-            <h2>Cart Alerts</h2>
-
-            <div className="toggle-row">
-              <div>
-                <strong>Courier arrival SMS</strong>
-                <p>
-                  Alert when Co-Cart order is marked as delivered
-                </p>
-              </div>
-
-              <input type="checkbox" defaultChecked />
-            </div>
-
-            <div className="toggle-row">
-              <div>
-                <strong>Nearby carts opened</strong>
-                <p>
-                  Alert when users within 10mi initiate a Co-Cart
-                </p>
-              </div>
-
-              <input type="checkbox" defaultChecked />
-            </div>
-
-            <div className="toggle-row">
-              <div>
-                <strong>Direct Messages</strong>
-                <p>
-                  Alerts when direct messages are recieved
-                </p>
-              </div>
-
-              <input type="checkbox" defaultChecked />
-            </div>
-          </section>
+          <AccountPreferences key={user.userid} userId={user.userid} />
         </div>
       </div>
     </div>
     </div>
+  );
+}
+
+type AccountApi = NonNullable<Awaited<ReturnType<typeof getAccountApi>>>;
+
+const alertLabels = {
+  courier_arrival_sms: "Courier arrival SMS",
+  nearby_cart_alerts: "Nearby carts opened",
+  member_direct_chat_alerts: "Direct messages",
+} satisfies Record<keyof UserSettings, string>;
+
+const alertKeys = Object.keys(alertLabels) as (keyof UserSettings)[];
+
+
+function AccountPreferences({ userId }: { userId: number }) {
+  const [api, setApi] = useState<AccountApi>();
+  const [alerts, setAlerts] = useState<UserSettings>();
+  const [savedAlerts, setSavedAlerts] = useState<UserSettings>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const account = await getAccountApi();
+        if (!account || signal.aborted) return;
+        setApi(account);
+        const settings = await account.settings(signal);
+        if (!signal.aborted) {
+          setAlerts(settings);
+          setSavedAlerts(settings);
+        }
+      } catch (cause) {
+        if (!signal.aborted) setError(errorMessage(cause));
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, []);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!api || !alerts || busy) return;
+    const changes: Partial<UserSettings> = {};
+    for (const key of alertKeys) {
+      if (alerts[key] !== savedAlerts?.[key]) changes[key] = alerts[key];
+    }
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const updated = await api.updateSettings(changes);
+      setAlerts(updated);
+      setSavedAlerts(updated);
+      setMessage("Alert preferences saved.");
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {api && <AccountActivity api={api} userId={userId} />}
+      <form className="settings-card" onSubmit={save}>
+        <h2>Cart Alerts</h2>
+        {error && <p role="alert">{error}</p>}
+        {message && <p role="status">{message}</p>}
+        {alerts && alertKeys.map(key => (
+          <label className="toggle-row" key={key}>
+            <strong>{alertLabels[key]}</strong>
+            <input type="checkbox" checked={alerts[key]} disabled={busy} onChange={event =>
+              setAlerts({ ...alerts, [key]: event.target.checked })} />
+          </label>
+        ))}
+        {alerts && <button className="save-button" disabled={busy}>Save Alert Preferences</button>}
+      </form>
+    </>
+  );
+}
+
+function AccountActivity({ api, userId }: { api: AccountApi; userId: number }) {
+  const [counts, setCounts] = useState<{ open: number; past: number }>();
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    Promise.all([getActiveCart(signal, userId), api.history(signal)]).then(([open, past]) => {
+      if (!signal.aborted) setCounts({ open: open.length, past: past.length });
+    }).catch(error => {
+      if (!signal.aborted) setError(errorMessage(error));
+    });
+    return () => controller.abort();
+  }, [api, userId]);
+
+  return (
+    <section className="settings-card">
+      <h2>Cart Activity</h2>
+      {error && <p role="alert">{error}</p>}
+      {!counts && !error && <p role="status">Loading cart activityâ€¦</p>}
+      {counts && (
+        <>
+          <div className="stat-card"><span>Open carts hosted</span><h3>{counts.open}</h3></div>
+          <div className="stat-card"><span>Past carts hosted</span><h3>{counts.past}</h3></div>
+        </>
+      )}
+    </section>
   );
 }

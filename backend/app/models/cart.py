@@ -71,6 +71,9 @@ class CartUpdate(BaseModel):
         return self
 
 class Cart(CartBase):
+    # Database rows may include columns that are outside the API response.
+    model_config = ConfigDict(extra="ignore")
+
     cartid: int
     owneruserid: int
     status: CartStatus = "Active"

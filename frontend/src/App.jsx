@@ -9,6 +9,8 @@ import SettingsPage from './pages/SettingsPage.tsx'
 import RequireAuth from './auth/RequireAuth.jsx'
 import AuthCallbackPage from './auth/AuthCallbackPage.jsx'
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx'
+import ProfilePage from './pages/profilePage.tsx'
+import PrivateProfile from './components/profilePage/privateProfile.tsx'
 
 function App() {
   return (
@@ -23,6 +25,8 @@ function App() {
       <Route path="/create" element={<RequireAuth><CreateCartPage /></RequireAuth>}/>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+      <Route path="/profile" element={<RequireAuth><PrivateProfile /></RequireAuth>} />
+      <Route path="/profile/:userId" element={<ProfilePage />} />
       <Route path="*" element={<LandingPage />} />
     </Routes>
   )
