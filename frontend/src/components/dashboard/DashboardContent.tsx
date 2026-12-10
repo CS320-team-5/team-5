@@ -24,7 +24,7 @@ export function DashboardContent({
         <div>
           <div style={{display: "flex", alignItems: "center", gap: "4px"}}>
             <div id="circle"></div>
-            <div style={{color: "#006947", fontFamily: "Plus Jakarta Sans", fontWeight: "bold", fontSize: "11px"}}>
+            <div style={{color: "var(--secondary-green)", fontFamily: "Plus Jakarta Sans", fontWeight: "bold", fontSize: "11px"}}>
               LIVE ORDERING
             </div>
           </div>

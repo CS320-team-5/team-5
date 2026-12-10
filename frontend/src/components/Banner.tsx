@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
 import AppHomeLink from "./AppHomeLink";
+import ThemeToggle from "./ThemeToggle";
 
 import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentUser, type UserProfile } from "../services/user";
@@ -72,22 +73,22 @@ function BannerAccount() {
     (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : "")
   ).toUpperCase();
   return profileStatus === "loading" ? (
-    <div id="right-banner-part" className="account-pill" role="status">
+    <div className="account-pill" role="status">
       Loading account…
     </div>
   ) : profileStatus === "error" ? (
-    <Link id="right-banner-part" to="/settings" className="account-pill">
+    <Link to="/settings" className="account-pill">
       Account
     </Link>
   ) : profile ? (
-    <Link id="right-banner-part" to="/settings" aria-label="Account Settings" className="account-pill">
+    <Link to="/settings" aria-label="Account Settings" className="account-pill">
       <span className="account-initials" aria-hidden="true">
         {initials}
       </span>
       <span className="name">{displayName}</span>
     </Link>
   ) : (
-    <Link id="right-banner-part" to="/login" className="account-pill">
+    <Link to="/login" className="account-pill">
       Log In
     </Link>
   );
@@ -114,7 +115,10 @@ function Banner({ publicLinks }: BannerProps) {
           </>
         )}
       </nav>
-      {publicLinks ? <div id="right-banner-part">{publicLinks.account}</div> : <BannerAccount />}
+      <div id="right-banner-part" className="banner-actions">
+        <ThemeToggle />
+        {publicLinks ? publicLinks.account : <BannerAccount />}
+      </div>
     </header>
   );
 }

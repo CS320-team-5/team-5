@@ -8,6 +8,7 @@ import {
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
 import AppHomeLink from '../components/AppHomeLink'
+import ThemeToggle from '../components/ThemeToggle'
 
 const initialsFor = (name) => (name || '?').split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase()
 const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -331,7 +332,10 @@ function MessagingPage() {
           <Link className="banner-button" to="/create">Start a Cart</Link>
           <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
         </nav>
-        <div id="right-banner-part"><span className="pill">{profile?.name || 'CoCart'}</span></div>
+        <div id="right-banner-part" className="banner-actions">
+          <ThemeToggle />
+          <span className="pill">{profile?.name || 'CoCart'}</span>
+        </div>
       </header>
       <main>
         {cart && <section className="cart-cell order-summary">

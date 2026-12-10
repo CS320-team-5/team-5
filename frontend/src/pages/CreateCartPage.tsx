@@ -357,7 +357,7 @@ const matchingStores = storeSearch.length >= 2 ? stores.filter((store) => store.
                   <option value="Manstand"></option>
                 </datalist>
                 <div id="safety-container">
-                  <span><img src="/lock.svg" /></span>
+                  <span className="safety-icon" aria-hidden="true" />
                   <div className="small-text">Safety consideration: choose a public location to keep private addresses private.</div>
                   </div>
               </div>

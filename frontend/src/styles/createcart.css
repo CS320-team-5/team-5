@@ -1,10 +1,3 @@
-:root {
-  --primary-green: #00855B; /* used for titles, logos, progress, bars, etc. */
-  --secondary-green: #006947; /* used for buttons, general text */
-  --title-text-color: #0B1C30; /* for titles/subtitles/text that should stand out */
-  --general-text-color: #3D4A42; /* for any other text */
-}
-
 #create-cart-page, #create-cart-page {
   font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 14px;
@@ -21,7 +14,7 @@
 
 /* the following should be standardized: background, banner, logo */
 #create-cart-page {
-  background-color: #F8F9FF;
+  background-color: var(--page-bg-color);
   min-height: 100vh;
   padding: 16px 24px;
 }
@@ -33,9 +26,9 @@
   place-items: center;
 }
 #create-cart-page #form-container {
-  width: 640px;
+  width: min(100%, 640px);
   height: auto;
-  background-color: white;
+  background-color: var(--surface-color);
   border-radius: 12px;
   padding: 40px;
   display: flex;
@@ -76,9 +69,10 @@
 #create-cart-page #store-input, .price-input, #location-input, #deadline-input, #notes-input {
   width: 100%;
   height: 44px;
+  background: var(--native-field-color);
   border: none;
   border-radius: 8px;
-  box-shadow: 0px 1px 1px -1px #000000;
+  box-shadow: 0 1px 1px -1px var(--field-shadow-color), inset 0 0 0 1px var(--field-outline-color);
 }
 
 /* once again, can be made more general */
@@ -109,7 +103,7 @@
 }
 
 #notice-section {
-  background-color: #86F8C24D;
+  background-color: var(--notice-surface-color);
   border-radius: 8px;
   padding: 16px;
   gap: 8px;
@@ -122,17 +116,25 @@
   font-family: 'Outfit', sans-serif;
   font-size: 18px;
 }
+
+#create-cart-page .safety-icon {
+  width: 11px;
+  height: 14px;
+  flex-shrink: 0;
+  background: var(--secondary-green);
+  mask: url('/lock.svg') center / contain no-repeat;
+}
 /* could make this a standard for all form submission buttons */
 #create-cart-page #submitBtn {
   width: 100%;
   height: 52px;
   border-radius: 8px;
-  color: white;
-  background-color: var(--primary-green);
+  color: var(--on-brand-color);
+  background-color: var(--brand-fill);
   border: none;
 }
 #create-cart-page #submitBtn:hover {
-  background-color: var(--secondary-green);
+  background-color: var(--brand-fill-strong);
 }
 
 #create-cart-page footer {
@@ -149,18 +151,18 @@
 #create-cart-page .store-suggestions button {
   width: 100%;
   padding: 12px 16px;
-  border: 1px solid #dce8e3;
+  border: 1px solid var(--store-suggestion-border-color);
   border-radius: 12px;
-  background: white;
-  color: #006b50;
+  background: var(--surface-color);
+  color: var(--store-text-color);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 #create-cart-page .store-suggestions button:hover {
-  background: #e8faf2;
-  border-color: #008663;
+  background: var(--store-suggestion-hover-color);
+  border-color: var(--store-accent-color);
 }
 
 #create-cart-page .store-toggle {
@@ -168,7 +170,7 @@
   padding: 8px 0;
   border: none;
   background: transparent;
-  color: #008663;
+  color: var(--store-accent-color);
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -181,9 +183,9 @@
   gap: 12px;
   margin-top: 16px;
   padding: 20px;
-  border: 1px solid #c8e8da;
+  border: 1px solid var(--store-panel-border-color);
   border-radius: 16px;
-  background: #f0fbf6;
+  background: var(--store-panel-color);
 }
 
 #create-cart-page .new-store-panel p {
@@ -201,10 +203,10 @@
   width: 100%;
   min-height: 44px;
   padding: 12px;
-  border: 1px solid #cedbd5;
+  border: 1px solid var(--store-field-border-color);
   border-radius: 10px;
-  background: white;
-  color: #10251e;
+  background: var(--surface-color);
+  color: var(--store-field-text-color);
   font: inherit;
 }
 
@@ -213,8 +215,8 @@
   padding: 12px 20px;
   border: none;
   border-radius: 10px;
-  background: #008663;
-  color: white;
+  background: var(--store-accent-fill);
+  color: var(--on-brand-color);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -223,7 +225,7 @@
 #create-cart-page .store-suggestions button:focus-visible,
 #create-cart-page .store-toggle:focus-visible,
 #create-cart-page .new-store-panel :focus-visible {
-  outline: 3px solid #007858;
+  outline: 3px solid var(--store-focus-color);
   outline-offset: 3px;
 }
 

@@ -7,6 +7,7 @@ import { getAuthCallbackUrl, safeReturnTo } from "../auth/redirects";
 import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
 import GoogleIcon from "../components/GoogleIcon";
+import ThemeToggle from "../components/ThemeToggle";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -71,9 +72,10 @@ export default function LoginPage() {
           <span id="logo-title">Co-Cart</span>
         </Link>
 
-        <Link className="login-button" to="/signup">
-          Sign Up
-        </Link>
+        <div className="banner-actions">
+          <ThemeToggle />
+          <Link className="login-button" to="/signup">Sign Up</Link>
+        </div>
       </header>
 
       <div className="signup-content">

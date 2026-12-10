@@ -1,6 +1,6 @@
 .signup-page {
   min-height: 100vh;
-  background: #f8fafc;
+  background: var(--auth-bg-color);
   display: flex;
   flex-direction: column;
   font-family: "Outfit", sans-serif;
@@ -30,7 +30,7 @@
 .signup-page #logo-title {
   font-size: 22px;
   font-weight: 700;
-  color: #00855B;
+  color: var(--primary-green);
 }
 
 .signup-page .signup-header{
@@ -45,11 +45,11 @@
 
 .signup-page #logo-title {
   font-size: 22px;
-  color: #00855B;
+  color: var(--primary-green);
 }
 
 .signup-page .brand-dot {
-  color: #166534;
+  color: var(--auth-accent-color);
 }
 
 .signup-page .login-button {
@@ -69,7 +69,7 @@
 .signup-page .signup-card {
   width: 100%;
   max-width: 580px;
-  background: white;
+  background: var(--surface-color);
   border-radius: 24px;
   padding: 40px;
   box-shadow: 0 2px 10px rgba(0,0,0,.05);
@@ -83,7 +83,7 @@
 
 .signup-page .signup-subtitle {
   text-align: center;
-  color: #64748b;
+  color: var(--muted-text-color);
   margin-top: 8px;
 }
 
@@ -103,9 +103,9 @@
   justify-content: center;
   gap: 12px;
   padding: 13px 20px;
-  color: #1f2937;
-  background: #fff;
-  border: 1px solid #cbd5e1;
+  color: var(--control-text-color);
+  background: var(--surface-color);
+  border: 1px solid var(--control-border-color);
   border-radius: 10px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
   font: 600 1rem "Outfit", sans-serif;
@@ -120,8 +120,8 @@
 }
 
 .signup-page .social-buttons button:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: var(--auth-bg-color);
+  border-color: var(--control-border-hover-color);
   box-shadow: 0 3px 8px rgba(15, 23, 42, .1);
 }
 
@@ -130,7 +130,7 @@
 }
 
 .signup-page .social-buttons button:focus-visible {
-  outline: 3px solid rgba(22, 101, 52, .25);
+  outline: 3px solid var(--auth-focus-ring-color);
   outline-offset: 2px;
 }
 
@@ -149,12 +149,12 @@
 .signup-page .divider-line {
   flex: 1;
   height: 1px;
-  background: #e2e8f0;
+  background: var(--divider-color);
 }
 
 .signup-page .divider-text {
   font-size: 0.85rem;
-  color: #64748b;
+  color: var(--muted-text-color);
 }
 
 .signup-page .form-group {
@@ -171,7 +171,7 @@
   width: 100%;
   padding: 16px;
   border-radius: 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--field-border-color);
   box-sizing: border-box;
 }
 
@@ -194,7 +194,7 @@
   width: 34px;
   height: 34px;
   padding: 0;
-  color: #64748b;
+  color: var(--muted-text-color);
   background: transparent;
   border: 0;
   border-radius: 7px;
@@ -202,12 +202,12 @@
 }
 
 .signup-page .password-visibility-button:hover {
-  color: #166534;
-  background: #f1f5f9;
+  color: var(--auth-accent-color);
+  background: var(--field-hover-color);
 }
 
 .signup-page .password-visibility-button:focus-visible {
-  outline: 2px solid #16a34a;
+  outline: 2px solid var(--success-focus-color);
   outline-offset: 1px;
 }
 
@@ -219,7 +219,7 @@
 }
 
 .signup-page .forgot-password-link a {
-  color: #166534;
+  color: var(--auth-accent-color);
   text-decoration: none;
 }
 
@@ -229,19 +229,19 @@
 
 .signup-page .password-length-hint {
   margin: 7px 2px 0;
-  color: #64748b;
+  color: var(--muted-text-color);
   font-size: .84rem;
   font-weight: 500;
 }
 
 .signup-page .password-length-hint.is-valid {
-  color: #15803d;
+  color: var(--success-text-color);
 }
 
 .signup-page .auth-error {
-  color: #b42318;
-  background: #fff1f0;
-  border: 1px solid #fecdca;
+  color: var(--error-text-color);
+  background: var(--error-surface-color);
+  border: 1px solid var(--error-border-color);
   border-radius: 10px;
   padding: 11px 14px;
   margin: 10px 0 14px;
@@ -272,26 +272,26 @@
 }
 
 .signup-page .password-match-feedback.is-match {
-  color: #15803d;
+  color: var(--success-text-color);
 }
 
 .signup-page .password-match-feedback.is-match .password-match-indicator {
-  color: #fff;
-  background: #16a34a;
+  color: var(--on-brand-color);
+  background: var(--success-fill-color);
 }
 
 .signup-page .password-match-feedback.is-mismatch {
-  color: #b54708;
+  color: var(--caution-text-color);
 }
 
 .signup-page .password-match-feedback.is-mismatch .password-match-indicator {
-  color: #fff;
-  background: #d97706;
+  color: var(--on-brand-color);
+  background: var(--caution-fill-color);
 }
 
 .signup-page .form-group input[aria-invalid="true"] {
-  border-color: #d97706;
-  box-shadow: 0 0 0 3px rgba(217, 119, 6, .1);
+  border-color: var(--caution-border-color);
+  box-shadow: 0 0 0 3px var(--caution-ring-color);
 }
 
 .signup-page .auth-action-links {
@@ -310,7 +310,7 @@
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
-  color: #9ca3af;
+  color: var(--icon-muted-color);
 }
 
 .signup-page .checkbox-row {
@@ -324,8 +324,8 @@
   width: 100%;
   margin-top: 24px;
   padding: 16px;
-  background: #166534;
-  color: white;
+  background: var(--auth-action-color);
+  color: var(--on-brand-color);
   border: none;
   border-radius: 12px;
   display: flex;
@@ -340,33 +340,33 @@
 .signup-page .login-link {
   text-align: center;
   margin-top: 20px;
-  color: #64748b;
+  color: var(--muted-text-color);
 }
 
 .signup-page .login-link span {
-  color: #166534;
-  text-decoration-color: #166534;
+  color: var(--auth-accent-color);
+  text-decoration-color: var(--auth-accent-color);
   cursor: pointer;
 }
 
 .signup-page .password-reset-link {
   text-align: center;
   margin-top: 20px;
-  color: #64748b;
+  color: var(--muted-text-color);
 }
 
 .signup-page .password-reset-link span {
-  color: #166534;
+  color: var(--auth-accent-color);
   cursor: pointer;
 }
 
 .signup-page .signup-footer {
   text-align: center;
   padding: 24px;
-  color: #64748b;
+  color: var(--muted-text-color);
 }
 
 
 .login-button {
-  color: #166534;
+  color: var(--auth-accent-color);
 }

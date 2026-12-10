@@ -1,6 +1,4 @@
 .landing-page {
-  --landing-border-color: #e3e9f5;
-
   display: grid;
   grid-template: auto 1fr auto / minmax(0, 1fr);
   min-height: 100vh;
@@ -50,8 +48,8 @@
 }
 
 .landing-page :is(.landing-hero, .landing-example-cart, .landing-steps > li) {
-  border: 1px solid var(--landing-border-color);
-  background: #fff;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
 }
 
 .landing-page :is(.landing-example-cart, .landing-steps > li) {
@@ -107,29 +105,29 @@
   padding: 10px 16px;
   border: 1px solid transparent;
   border-radius: 8px;
-  background: var(--secondary-green);
-  color: #fff;
+  background: var(--brand-fill-strong);
+  color: var(--on-brand-color);
   text-decoration: none;
 }
 
 .landing-page .landing-button:hover {
-  background: #00563a;
+  background: var(--hero-fill-hover);
 }
 
 .landing-page .landing-button-secondary {
-  border-color: #cbded5;
-  background: #fff;
+  border-color: var(--brand-border-color);
+  background: var(--surface-color);
   color: var(--secondary-green);
 }
 
 .landing-page .landing-button-secondary:hover {
-  background: #effaf4;
+  background: var(--brand-subtle-hover-color);
 }
 
 .landing-page .landing-example {
   padding: clamp(16px, 3vw, 34px);
   border-radius: 16px;
-  background: linear-gradient(145deg, #eef3ff 35%, #e6f6ee);
+  background: linear-gradient(145deg, var(--example-gradient-start) 35%, var(--example-gradient-end));
 }
 
 .landing-page .landing-example-cart {
@@ -158,7 +156,7 @@
 }
 
 .landing-page :is(.landing-icon, .account-initials) {
-  background: #e5f7ed;
+  background: var(--brand-subtle-color);
   color: var(--secondary-green);
 }
 
@@ -174,7 +172,7 @@
 .landing-page .landing-example-progress {
   padding: 12px;
   border-radius: 8px;
-  background: #eff4ff;
+  background: var(--surface-muted-color);
 }
 
 .landing-page .landing-example-row {
@@ -254,7 +252,7 @@
 .landing-page footer {
   margin-top: 40px;
   padding-top: 16px;
-  border-top: 1px solid var(--landing-border-color);
+  border-top: 1px solid var(--border-color);
   font-size: 0.8125rem;
   text-align: center;
 }
@@ -280,5 +278,15 @@
 
   .landing-page .banner-button {
     font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .landing-page #right-banner-part {
+    gap: 4px;
+  }
+
+  .landing-page #right-banner-part :is(.account-pill, .landing-button) {
+    padding-inline: 8px;
   }
 }
