@@ -8,6 +8,7 @@ import { getAuthCallbackUrl, safeReturnTo } from '../auth/redirects';
 import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 import GoogleIcon from "../components/GoogleIcon";
+import ThemeToggle from "../components/ThemeToggle";
 
 
 export default function SignUpPage() {
@@ -116,14 +117,15 @@ export default function SignUpPage() {
     <main className="signup-page">
 
       <header className="signup-header">
-        <Link className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
+        <Link id="left-banner-part" className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)"/>
-          <span className={theme["logo-title"]}>Co-Cart</span>
+          <span id="logo-title" className={theme["logo-title"]}>Co-Cart</span>
         </Link>
 
-        <Link className="login-button" to="/login">
-          Log In
-        </Link>
+        <div className={theme["banner-actions"]}>
+          <ThemeToggle />
+          <Link className="login-button" to="/login">Log In</Link>
+        </div>
       </header>
 
       <div className="signup-content">

@@ -1,13 +1,110 @@
 :root {
-  --primary-green: #00855B; /* used for titles, logos, progress, bars, etc. */
-  --secondary-green: #006947; /* used for buttons, general text */
-  --title-text-color: #0B1C30; /* for titles/subtitles/text that should stand out */
-  --general-text-color: #3D4A42; /* for any other text */
-  --user-account-color: #86F8C2; /* for user account color in banner */
-  --warning-text-color: #B5260B; /* warnings about "low" quantity (ex: cart deadline soon, money required for cart) */
-  --title-font: "Outfit", serif;
+  color-scheme: light dark;
+
+  --title-font: "Outfit", system-ui, sans-serif;
   --general-font: "Plus Jakarta Sans", sans-serif;
-  --page-bg-color: #F8F9FF;
+
+  /* Canvas, surfaces, and controls */
+  --canvas-color: light-dark(#f9fafb, #0d0d0d);
+  --page-bg-color: light-dark(#f8f9ff, #0d0d0d);
+  --auth-bg-color: light-dark(#f8fafc, #0d0d0d);
+  --surface-color: light-dark(#fff, #1a1a1a);
+  --surface-hover-color: light-dark(#f5f6f8, #252525);
+  --surface-muted-color: light-dark(#eff4ff, #242424);
+  --surface-accent-color: light-dark(#e5eeff, #2a2a2a);
+  --surface-selected-color: light-dark(#e9f1ff, #323232);
+  --surface-active-color: light-dark(#d5e4ff, #393939);
+  --profile-surface-color: light-dark(#e9eefc, #2a2a2a);
+  --field-color: light-dark(#eef2fb, #292929);
+  --field-active-color: light-dark(#eef2ff, #292929);
+  --field-hover-color: light-dark(#f1f5f9, #303030);
+  --native-field-color: light-dark(Field, #292929);
+  --border-color: light-dark(#e3e9f5, #383838);
+  --divider-color: light-dark(#e2e8f0, #383838);
+  --field-border-color: light-dark(#d1d5db, #818181);
+  --field-outline-color: light-dark(transparent, #818181);
+  --control-border-color: light-dark(#cbd5e1, #6b6b6b);
+  --control-border-hover-color: light-dark(#94a3b8, #999);
+  --dialog-input-border-color: light-dark(#9aa9a1, #818181);
+  --chat-divider-color: light-dark(#eff1f8, #383838);
+  --progress-track-color: light-dark(#dce9ff, #414141);
+  --field-shadow-color: light-dark(#000, #6b6b6b);
+  --dialog-backdrop-color: light-dark(rgb(0 0 0 / 45%), rgb(0 0 0 / 68%));
+
+  /* Text and brand */
+  --body-text-color: light-dark(#111827, #ebebeb);
+  --title-text-color: light-dark(#0b1c30, #f5f5f5);
+  --general-text-color: light-dark(#3d4a42, #dedede);
+  --muted-text-color: light-dark(#64748b, #b8b8b8);
+  --placeholder-color: light-dark(#757575, #b8b8b8);
+  --profile-muted-text-color: light-dark(#6b7280, #b8b8b8);
+  --chat-text-color: light-dark(#203047, #ebebeb);
+  --chat-muted-text-color: light-dark(#657269, #b8b8b8);
+  --chat-label-color: light-dark(#536057, #ccc);
+  --control-text-color: light-dark(#1f2937, #ebebeb);
+  --icon-muted-color: light-dark(#9ca3af, #b8b8b8);
+  --primary-green: light-dark(#00855b, #75dba9);
+  --secondary-green: light-dark(#006947, #8ee4b7);
+  --brand-fill: light-dark(#00855b, #156949);
+  --brand-fill-strong: light-dark(#006947, #19764f);
+  --brand-fill-hover: light-dark(#1f4732, #206747);
+  --brand-fill-disabled: light-dark(#64756d, #484848);
+  --on-brand-color: #fff;
+  --brand-subtle-color: light-dark(#e5f7ed, #254437);
+  --brand-border-color: light-dark(#cbded5, #6b6b6b);
+  --brand-subtle-hover-color: light-dark(#effaf4, #2e2e2e);
+  --hero-fill-hover: light-dark(#00563a, #206747);
+  --example-gradient-start: light-dark(#eef3ff, #242424);
+  --example-gradient-end: light-dark(#e6f6ee, #303030);
+  --user-account-color: light-dark(#86f8c2, #31523f);
+  --profile-accent-color: light-dark(#2f6f4e, #8ee4b7);
+  --profile-action-color: light-dark(#2f6f4e, #19764f);
+  --profile-avatar-color: light-dark(#102038, #383838);
+  --auth-accent-color: light-dark(#166534, #8ee4b7);
+  --auth-action-color: light-dark(#166534, #19764f);
+  --store-text-color: light-dark(#006b50, #8ee4b7);
+  --store-accent-color: light-dark(#008663, #75dba9);
+  --store-accent-fill: light-dark(#008663, #156949);
+  --store-focus-color: light-dark(#007858, #8ee4b7);
+  --store-suggestion-border-color: light-dark(#dce8e3, #6b6b6b);
+  --store-suggestion-hover-color: light-dark(#e8faf2, #2e2e2e);
+  --store-panel-color: light-dark(#f0fbf6, #242424);
+  --store-panel-border-color: light-dark(#c8e8da, #383838);
+  --store-field-border-color: light-dark(#cedbd5, #818181);
+  --store-field-text-color: light-dark(#10251e, #ebebeb);
+  --notice-surface-color: light-dark(#86f8c24d, #292929);
+  --chat-accent-color: light-dark(#007653, #8ee4b7);
+  --chat-badge-color: light-dark(#d1fbe7, #294738);
+  --chat-avatar-color: light-dark(#72798d, #484848);
+  --chat-avatar-accent-text: light-dark(#225344, #dedede);
+  --chat-avatar-warning-color: light-dark(#ffdad3, #53372e);
+  --chat-avatar-warning-text: light-dark(#723b32, #ffc2b4);
+
+  /* Feedback */
+  --warning-text-color: light-dark(#b5260b, #ffab97);
+  --error-text-color: light-dark(#b42318, #ffab97);
+  --danger-text-color: light-dark(#c0392b, #ffab97);
+  --warning-surface-color: light-dark(#fff0ec, #452c26);
+  --warning-highlight-color: light-dark(#ffe1da, #452c26);
+  --pending-text-color: light-dark(#9f280f, #ffab97);
+  --error-surface-color: light-dark(#fff1f0, #452c26);
+  --error-border-color: light-dark(#fecdca, #875148);
+  --success-text-color: light-dark(#15803d, #91e6b4);
+  --success-fill-color: light-dark(#16a34a, #266743);
+  --success-focus-color: light-dark(#16a34a, #91e6b4);
+  --auth-focus-ring-color: light-dark(rgb(22 101 52 / 25%), #8ee4b7);
+  --caution-text-color: light-dark(#b54708, #ffc58a);
+  --caution-fill-color: light-dark(#d97706, #87521f);
+  --caution-border-color: light-dark(#d97706, #dc9b5c);
+  --caution-ring-color: light-dark(rgb(217 119 6 / 10%), rgb(220 155 92 / 22%));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 /* rule for page background/general details */
@@ -22,12 +119,12 @@
   width: 100%;
   height: 52px;
   border-radius: 8px;
-  color: white;
-  background-color: var(--primary-green);
+  color: var(--on-brand-color);
+  background-color: var(--brand-fill);
   border: none;
 }
 .submitFormBtn:hover {
-  background-color: var(--secondary-green);
+  background-color: var(--brand-fill-strong);
 }
 
 /* STYLES REQUIRED FOR THE BANNER */
@@ -40,7 +137,7 @@
   align-items: center;
   gap: 12px;
   padding: 8px 0;
-  background: #F8F9FF;
+  background: var(--page-bg-color);
 }
 .center-banner-part,
 .left-banner-part,
@@ -55,10 +152,78 @@
 }
 .center-banner-part {
   gap: 4px;
-
 }
 .right-banner-part {
   justify-self: end;
+}
+
+.banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.banner-actions .account-initials {
+  flex-shrink: 0;
+}
+
+.banner-actions .name {
+  max-width: clamp(68px, 18vw, 180px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--control-border-color);
+  border-radius: 50%;
+  background: var(--surface-color);
+  color: var(--secondary-green);
+  cursor: pointer;
+}
+
+.theme-toggle:hover {
+  background: var(--brand-subtle-color);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--primary-green);
+  outline-offset: 2px;
+}
+
+@media (max-width: 850px) {
+  :global(:is(.dashboard-page, #create-cart-page)) > .banner {
+    grid-template-columns: 1fr auto;
+  }
+
+  :global(:is(.dashboard-page, #create-cart-page)) > .banner .center-banner-part {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+  }
+
+  :global(:is(.dashboard-page, #create-cart-page)) > .banner .right-banner-part {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 400px) {
+  .banner-actions .account-pill {
+    gap: 6px;
+    padding-inline-end: 10px;
+  }
+
+  .banner-actions .name {
+    max-width: 56px;
+  }
 }
 /* Style for the "Co-Cart" text next to the logo in the top left */
 .logo-title {
@@ -67,6 +232,7 @@
   font-weight: bold;
   font-size: 22px;
   color: var(--primary-green);
+  white-space: nowrap;
 }
 /* Styles for the Banner Buttons (currently Browse Carts, Start a Cart, and Messages) */
 .banner-button {
@@ -83,9 +249,22 @@
   cursor: pointer;
   color: var(--general-text-color);
 }
-.banner-button:hover {
-  background: var(--primary-green);
-  color: #F5FFF6;
+.banner-button:hover,
+:global(.messaging-page) .banner-button[aria-current="page"] {
+  background: var(--brand-fill);
+  color: var(--on-brand-color);
+}
+
+@media (max-width: 650px) {
+  :global(.messaging-page) .banner-button {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 620px) {
+  :global(.landing-page) .banner-button {
+    font-size: 0.875rem;
+  }
 }
 
 /* Style for the Account Pill on the right side of the banner (Initials, Full Name) */
@@ -96,7 +275,7 @@
   padding: 6px 16px 6px 6px;
   border: none;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--surface-color);
   cursor: pointer;
   font-family: var(--general-font);
   font-size: 16px;
@@ -104,7 +283,7 @@
   color: var(--general-text-color);
 }
 .account-pill:hover {
-  background: #f5f6f8;
+  background: var(--surface-hover-color);
 }
 .account-initials {
   display: grid;

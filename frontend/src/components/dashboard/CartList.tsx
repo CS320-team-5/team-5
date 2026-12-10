@@ -82,7 +82,7 @@ export function CartList({
             <div className="other-account-initials">{initials}</div>
               {cartDetails.owner}
           </div>
-          <div className="timer-pill" style={nearDeadline ? {color: "#B5260B"} : undefined}>
+          <div className="timer-pill" style={nearDeadline ? {color: "var(--warning-text-color)"} : undefined}>
             {formatTimeDiff(cartDetails.timeLeft)}
           </div>
         </div>
@@ -98,14 +98,14 @@ export function CartList({
                 {cartDetails.pickupLocation}
             </div>
           </div>
-          <div className="spots-left-text" style={oneSpotLeft ? {color: "#B5260B"} : undefined}>
+          <div className="spots-left-text" style={oneSpotLeft ? {color: "var(--warning-text-color)"} : undefined}>
             {cartDetails.openSpots} {!oneSpotLeft ? "spots open" : "spot open!"}
           </div>
         </div>
         <div className="status-cell">
           <div className="status-row">
             <div>${cartDetails.curr} of ${cartDetails.threshold} target</div>
-            <div style={{color: "#B5260B", fontWeight: 700}}>${amountNeeded} needed</div>
+            <div style={{color: "var(--warning-text-color)", fontWeight: 700}}>${amountNeeded} needed</div>
           </div>
           <div
             className="progress-track"

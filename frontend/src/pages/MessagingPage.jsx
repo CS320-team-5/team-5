@@ -1,16 +1,15 @@
 import { useEffect, useState, useRef, useLayoutEffect } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { MapPin, Send, ShoppingBasket } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router'
+import { MapPin, Send } from 'lucide-react'
 import {
-  confirmCartPayment, getCartMembers, getCartMessages, getMyMessageCarts,
+  confirmCartPayment, getCartMembers, getMyMessageCarts,
   getMyProfile, getPublicUser, sendCartMessage, updateMyContribution,
   updateCartMessage, deleteCartMessage, getCartMessagePage,
 } from '../services/message'
 import {compareMessages, messageCursor, readMessageWindow,} from '../services/messageWindow'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
-import AppHomeLink from '../components/AppHomeLink'
-import Banner from "../components/Banner";
+import Banner from '../components/Banner'
 
 const initialsFor = (name) => (name || '?').split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase()
 const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -491,7 +490,6 @@ function MessagingPage() {
   return (
     <div className="dashboard-page messaging-page">
       <Banner />
-
       <main>
         {cart && <section className="cart-cell order-summary">
           <div>
