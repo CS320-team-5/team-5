@@ -469,3 +469,98 @@
 .messaging-page .contribution-form [role="status"] {
   color: var(--primary-green);
 }
+
+.messaging-page .message-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.messaging-page .message-actions button,
+.messaging-page .message-edit-form button,
+.messaging-page .load-older-messages {
+  padding: 6px 12px;
+  border: 1px solid #dce5f2;
+  border-radius: 8px;
+  background: #eff4ff;
+  color: #203047;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.messaging-page .message-actions button:hover:not(:disabled),
+.messaging-page .message-edit-form button:hover:not(:disabled),
+.messaging-page .load-older-messages:hover:not(:disabled) {
+  background: #e5eeff;
+}
+
+.messaging-page .message-actions .message-delete-button {
+  background: #fff0ec;
+  border-color: #ffdcd3;
+  color: #b5260b;
+}
+
+.messaging-page .message-actions .message-delete-button:hover:not(:disabled) {
+  background: #ffe1da;
+}
+
+.messaging-page .message-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 280px;
+  max-width: 100%;
+}
+
+.messaging-page .message-edit-form input {
+  flex: 1 1 100%;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #dce5f2;
+  border-radius: 10px;
+  background: #eff4ff;
+  color: #203047;
+}
+
+.messaging-page .message-edit-form button[type="submit"] {
+  background: #006947;
+  border-color: #006947;
+  color: white;
+}
+
+.messaging-page .message-edit-form button[type="submit"]:hover:not(:disabled) {
+  background: #00855b;
+  border-color: #00855b;
+}
+
+.messaging-page .load-older-messages {
+  align-self: center;
+  flex-shrink: 0;
+  margin-top: 10px;
+  border-radius: 9999px;
+}
+
+.messaging-page .message-actions button:disabled,
+.messaging-page .message-edit-form button:disabled,
+.messaging-page .load-older-messages:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .messaging-page .message-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .messaging-page .chat-message:hover .message-actions,
+  .messaging-page .chat-message:focus-within .message-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

@@ -9,7 +9,7 @@ from app.services import message as service
 
 
 def test_only_accessible_carts_are_returned(monkeypatch, user_session):
-    expected = [{"cartid": 3, "owneruserid": 7, "status": "Active",
+    expected = [{"cartid": 3, "title": None, "owneruserid": 7, "status": "Active",
                  "deadline": "2026-12-01T00:00:00+00:00", "location": "Lobby",
                  "pickup_latitude": None, "pickup_longitude": None,
                  "storeid": 2, "minimumamount": "50.00", "currentamount": "10.00"}]

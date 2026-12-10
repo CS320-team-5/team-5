@@ -36,7 +36,7 @@ def test_create_cart_calls_owner_function(cart_row, session):
     )
     session.db.rpc.assert_called_once_with(
         "create_cart_with_owner",
-        {"p_storeid": 1, "p_title": "Test Cart", "p_max_participant_count": 2,"p_location": "Amherst","p_deadline": "2026-12-01T18:00:00-05:00","p_minimumamount": "25.00","p_owner_amount": "10.50", "p_notes": None, "p_pickup_latitude": None, "p_pickup_longitude": None,},
+        {"p_storeid": 1, "p_title": "My Cart", "p_max_participant_count": 2,"p_location": "Amherst","p_deadline": "2026-12-01T18:00:00-05:00","p_minimumamount": "25.00","p_owner_amount": "10.50", "p_notes": None, "p_pickup_latitude": None, "p_pickup_longitude": None,},
     )
     session.db.table.assert_not_called()
     assert result.owneruserid == 7
