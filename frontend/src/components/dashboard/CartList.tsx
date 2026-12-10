@@ -2,6 +2,33 @@ import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
 import { useState, type FormEvent } from 'react';
 import { joinCart } from '../../services/cart';
+// @ts-ignore
+import theme from "../../styles/theme.module.css";
+
+function formatTimeDiff(minutes: number): string {
+  if (!Number.isFinite(minutes)) return "Deadline unavailable";
+
+  const remaining = Math.max(0, Math.ceil(minutes));
+  if (remaining === 0) return "Closed";
+
+  if (remaining >= 40320) {
+    return Intl.DateTimeFormat("en-US", {
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(Date.now() + remaining * 60000);
+  }
+
+  const days = Math.floor(remaining / 1440);
+  const hours = Math.floor((remaining % 1440) / 60);
+  const mins = remaining % 60;
+  const parts: string[] = [];
+
+  if (days) parts.push(`${days}d`);
+  if (hours) parts.push(`${hours}h`);
+  if (mins) parts.push(`${mins}m`);
+
+  return `${parts.join(" ")} left`;
+}
 
 /** Render the current cart data as cards. */
 export function CartList({
@@ -41,6 +68,8 @@ export function CartList({
     const initials = cartDetails.owner.split(' ').reduce((acc, e) => acc + e.charAt(0), '');
     // use this to make "spots" plural or singular in cart entry and also to make text red if true
     const oneSpotLeft = cartDetails.openSpots === 1;
+    const isFull = cartDetails.openSpots <= 0;
+    const isExpired = cartDetails.timeLeft <= 0;
     // use this to make text for time red if at most 15 m left
     const nearDeadline = cartDetails.timeLeft <= 15;
     // finally, use this to set the width of the progress bar
@@ -54,16 +83,20 @@ export function CartList({
               {cartDetails.owner}
           </div>
           <div className="timer-pill" style={nearDeadline ? {color: "#B5260B"} : undefined}>
-            {cartDetails.timeLeft}m left
+            {formatTimeDiff(cartDetails.timeLeft)}
           </div>
         </div>
         <div className="details-row">
           <div>
-           <div className="store-title">
-              {cartDetails.title || `Cart #${cartDetails.id}`}
+            <div className="store-title">
+                {cartDetails.title || `Cart #${cartDetails.id}`}
             </div>
-            <div className="info-text small-font">#{cartDetails.store.toLowerCase()}</div>
-            <div className="info-text small-font">{cartDetails.pickupLocation}</div>
+            <div className={`${theme["info-text"]} ${theme["small-font"]}`}>
+                #{cartDetails.store.toLowerCase()}
+            </div>
+            <div className={`${theme["info-text"]} ${theme["small-font"]}`}>
+                {cartDetails.pickupLocation}
+            </div>
           </div>
           <div className="spots-left-text" style={oneSpotLeft ? {color: "#B5260B"} : undefined}>
             {cartDetails.openSpots} {!oneSpotLeft ? "spots open" : "spot open!"}
@@ -88,7 +121,7 @@ export function CartList({
         <button
           className="join-button"
           type="button"
-          disabled={joinedCarts.has(cartDetails.id)}
+          disabled={joinedCarts.has(cartDetails.id) || isFull || isExpired}
           onClick={() => {
             setAmount('');
             setError(null);
@@ -96,7 +129,7 @@ export function CartList({
           }}
         >
           <UserRoundPlus size={14} strokeWidth={3}/>
-          {joinedCarts.has(cartDetails.id) ? 'Joined' : 'Join Cart'}
+          {joinedCarts.has(cartDetails.id) ? "Joined": isExpired ? "Closed": isFull ? "Cart full" : "Join Cart"}
         </button>
       </div>
     );

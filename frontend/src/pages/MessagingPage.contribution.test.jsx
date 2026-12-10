@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { beforeEach, afterEach, test, expect, vi } from 'vitest'
@@ -15,6 +15,9 @@ vi.mock('../services/message', () => ({
   getPublicUser: vi.fn(),
   sendCartMessage: vi.fn(),
   updateMyContribution: vi.fn(),
+  getCartMessagePage: vi.fn(),
+  updateCartMessage: vi.fn(),
+  deleteCartMessage: vi.fn(),
 }))
 
 vi.mock('../components/AppHomeLink', () => ({
@@ -43,11 +46,16 @@ beforeEach(() => {
   api.getMyMessageCarts.mockResolvedValue([cart])
   api.getCartMembers.mockResolvedValue([participant])
   api.getCartMessages.mockResolvedValue([])
+  api.getCartMessagePage.mockImplementation(async (id) => ({
+    items: await api.getCartMessages(id),
+    next_cursor: null,
+}))
 })
 
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 async function saveSixDollars() {
+  const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={['/messages/10']}>
       <Routes>
@@ -55,9 +63,13 @@ async function saveSixDollars() {
       </Routes>
     </MemoryRouter>
   )
-  const user = userEvent.setup()
   const input = await screen.findByLabelText('Your contribution')
-  fireEvent.change(input, { target: { value: '6.00' } })
+  await waitFor(() => {
+    expect(input.value).toBe('5.00')
+  })
+  await user.clear(input)
+  await user.type(input, '6.00')
+  expect(Number(input.value)).toBe(6)
   await user.click(
     screen.getByRole('button', { name: 'Save contribution' })
   )
@@ -331,3 +343,115 @@ test('a participant refresh started before payment confirmation cannot overwrite
   expect(screen.getByText('Paid')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull()
 })
+
+test('loads earlier messages and refreshes their edits and deletions', async () => {
+  const recent = {messageid: 100,cartid: 10,userid: 8,messagetext: 'Recent message',timestamp: '2026-12-02T00:00:00Z',}
+  const cursor = {timestamp: recent.timestamp,messageid: recent.messageid,
+  }
+  let earlierMessages = [{messageid: 50,cartid: 10,userid: 8,messagetext: 'Earlier message',timestamp: '2026-12-01T00:00:00Z',
+  }]
+  api.getCartMessagePage.mockImplementation((_id, before) =>
+    Promise.resolve(before
+      ? { items: earlierMessages, next_cursor: null }
+      : { items: [recent], next_cursor: cursor }
+    )
+  )
+  vi.useFakeTimers()
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes>
+        <Route path="/messages/:cartId" element={<MessagingPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
+  async function finishRequests() {
+    await act(async () => {
+      for (let i = 0; i < 10; i++) await Promise.resolve()
+    })
+  }
+  await finishRequests()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Load earlier messages' })
+  )
+  await finishRequests()
+  expect(api.getCartMessagePage).toHaveBeenCalledWith(10, cursor)
+  expect(screen.getByText('Earlier message')).toBeTruthy()
+  expect(screen.getByText('Recent message')).toBeTruthy()
+  earlierMessages = [{
+    ...earlierMessages[0],
+    messagetext: 'Earlier message edited',
+  }]
+  await act(async () => { vi.advanceTimersByTime(5000) })
+  await finishRequests()
+  expect(screen.getByText('Earlier message edited')).toBeTruthy()
+  expect(screen.queryByText('Earlier message')).toBeNull()
+  earlierMessages = []
+  await act(async () => { vi.advanceTimersByTime(5000) })
+  await finishRequests()
+  expect(screen.queryByText('Earlier message edited')).toBeNull()
+  expect(screen.getByText('Recent message')).toBeTruthy()
+})
+
+test.each(['edit', 'delete'])(
+  'ignores a stale refresh after a successful %s',
+  async action => {
+    const message = {messageid: 88,cartid: 10,userid: 7,messagetext: 'Original message',timestamp: '2026-12-01T00:00:00Z',}
+    let finishRefresh
+    api.getCartMessagePage
+      .mockResolvedValueOnce({
+        items: [message],
+        next_cursor: null,
+      })
+      .mockImplementationOnce(() =>
+        new Promise(resolve => { finishRefresh = resolve })
+      )
+    api.updateCartMessage.mockResolvedValue({
+      ...message,
+      messagetext: 'Updated message',
+    })
+    api.deleteCartMessage.mockResolvedValue(null)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.useFakeTimers()
+    async function finishRequests() {
+      await act(async () => {
+        for (let i = 0; i < 10; i++) await Promise.resolve()
+      })
+    }
+    try {
+      render(
+        <MemoryRouter initialEntries={['/messages/10']}>
+          <Routes>
+            <Route
+              path="/messages/:cartId"
+              element={<MessagingPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      )
+      await finishRequests()
+      await act(async () => { vi.advanceTimersByTime(5000) })
+      if (action === 'edit') {
+        fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+        fireEvent.change(screen.getByLabelText('Edit message'), {
+          target: { value: 'Updated message' },
+        })
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Save', exact: true })
+        )
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+      }
+      await finishRequests()
+      await act(async () => finishRefresh({
+        items: [message],
+        next_cursor: null,
+      }))
+      expect(screen.queryByText('Original message')).toBeNull()
+      if (action === 'edit') {
+        expect(screen.getByText('Updated message')).toBeTruthy()
+      }
+    } finally {
+      confirm.mockRestore()
+    }
+  }
+)

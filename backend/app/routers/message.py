@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Path, Query, Response
-
+from pydantic import AwareDatetime
 from ..dependencies.auth import AuthSession, get_auth_session
-from ..models.message import Message, MessageCreate, MessageUpdate
+from ..models.message import Message, MessageCreate, MessageUpdate, MessagePage
 from ..models.cart import Cart
 from ..services import message as service
 
@@ -47,3 +47,19 @@ def delete_message(
 ):
     service.delete_message(session, message_id)
     return Response(status_code=204)
+
+@router.get("/cart/{cart_id}/page", response_model=MessagePage)
+def get_cart_message_page(
+    cart_id: int = Path(gt=0),
+    limit: int = Query(default=50, ge=1, le=100),
+    before_timestamp: AwareDatetime | None = None,
+    before_messageid: int | None = Query(default=None, gt=0),
+    session: AuthSession = Depends(get_auth_session),
+):
+    return service.get_cart_message_page(
+        session,
+        cart_id,
+        limit,
+        before_timestamp,
+        before_messageid,
+    )

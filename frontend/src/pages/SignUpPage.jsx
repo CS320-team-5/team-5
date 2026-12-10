@@ -5,7 +5,7 @@ import { ArrowRight, Eye, EyeOff, MapPin } from "lucide-react";
 import { useState } from 'react';
 import { authErrorMessage, resendSignupConfirmation, signInWithGoogle, signUp } from '../services/auth';
 import { getAuthCallbackUrl, safeReturnTo } from '../auth/redirects';
-import "../styles/theme.css";
+import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 import GoogleIcon from "../components/GoogleIcon";
 
@@ -116,9 +116,9 @@ export default function SignUpPage() {
     <main className="signup-page">
 
       <header className="signup-header">
-        <Link id="left-banner-part" to="/" aria-label="Co-Cart home">
+        <Link className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)"/>
-          <span id="logo-title">Co-Cart</span>
+          <span className={theme["logo-title"]}>Co-Cart</span>
         </Link>
 
         <Link className="login-button" to="/login">

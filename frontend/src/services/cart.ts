@@ -2,11 +2,13 @@ import { getSession } from "./auth";
 import type { CartDetails } from "../types/cart";
 
 export type CreateCartInput = {
+  title: string;
   storeid: number;
   location: string;
   deadline: string;
   minimumamount: string;
   owneramount: string;
+  max_participant_count: number;
   notes: string | null;
   pickup_latitude?: string | null;
   pickup_longitude?: string | null;
@@ -90,6 +92,8 @@ export type ApiCart = {
   minimumamount: string;
   currentamount: string;
   title?: string | null;
+  max_participant_count: number;
+  curr_participant_count: number;
 }
 
 export async function getActiveCart(signal?: AbortSignal): Promise<ApiCart[]> {

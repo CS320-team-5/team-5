@@ -4,7 +4,7 @@ import { Eye, EyeOff, ShoppingBasket } from 'lucide-react'
 import { authErrorMessage, requestPasswordReset, updatePassword } from '../services/auth'
 import { getAuthCallbackUrl } from '../auth/redirects'
 import '../styles/signup.css'
-import '../styles/theme.css'
+import theme from '../styles/theme.module.css'
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate()
@@ -66,9 +66,9 @@ export default function ResetPasswordPage() {
   return (
     <main className="signup-page">
       <header className="signup-header">
-        <Link id="left-banner-part" to="/" aria-label="Co-Cart home">
+        <Link className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)" />
-          <span id="logo-title">Co-Cart</span>
+          <span className={theme["logo-title"]}>Co-Cart</span>
         </Link>
         <Link className="login-button" to="/login">Log In</Link>
       </header>

@@ -9,15 +9,25 @@ from app.services import message as service
 
 
 def test_only_accessible_carts_are_returned(monkeypatch, user_session):
-    expected = [{"cartid": 3,"title": None, "owneruserid": 7, "status": "Active","deadline": "2026-12-01T00:00:00+00:00", "location": "Lobby","pickup_latitude": None, "pickup_longitude": None, "storeid": 2,"minimumamount": "50.00","currentamount": "10.00",}]
+    expected = [{"cartid": 3, "title": None, "owneruserid": 7, "status": "Active",
+                 "deadline": "2026-12-01T00:00:00+00:00", "location": "Lobby",
+                 "pickup_latitude": None, "pickup_longitude": None,
+                 "storeid": 2, "minimumamount": "50.00", "currentamount": "10.00"}]
     get_carts = MagicMock(return_value=expected)
     monkeypatch.setattr(service.repository, "list_message_carts", get_carts)
     assert [
         row.model_dump(mode="json")
         for row in service.get_message_carts(user_session)
     ] == [{
-        **expected[0],"deadline": "2026-12-01T00:00:00Z", "notes": None, "created_at": None,
-        "max_cart_participants": None,"curr_participant_count": None,"max_participant_count": None, }]
+        **expected[0],
+        "title": None,
+        "deadline": "2026-12-01T00:00:00Z",
+        "notes": None,
+        "created_at": None,
+        "max_cart_participants": None,
+        "curr_participant_count": None,
+        "max_participant_count": None,
+    }]
     get_carts.assert_called_once_with(user_session.db, 7)
 
 
