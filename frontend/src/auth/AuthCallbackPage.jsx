@@ -24,6 +24,7 @@ export default function AuthCallbackPage() {
   }, [hasAuthError, navigate, returnTo, session, status])
 
   const failed = hasAuthError || status === 'error' || (status === 'ready' && !session)
+  const passwordRecovery = returnTo.startsWith('/reset-password')
 
   return (
     <main className="signup-page">
@@ -31,16 +32,17 @@ export default function AuthCallbackPage() {
         <section className="signup-card" aria-live="polite">
           {failed ? (
             <>
-              <h1 className="signup-title">Verification link unavailable</h1>
+              <h1 className="signup-title">{passwordRecovery ? 'Reset link unavailable' : 'Verification link unavailable'}</h1>
               <p role="alert">
-                This link may have expired or already been used. Return to
-                signup to request another verification email.
+                {passwordRecovery
+                  ? 'This password reset link may have expired or already been used. Request a fresh link to continue.'
+                  : 'This link may have expired or already been used. Return to signup to request another verification email.'}
               </p>
               <div className="auth-action-links">
-                <Link className="create-account-button" to="/signup" state={{ from: returnTo }}>
-                  Return to Sign Up
+                <Link className="create-account-button" to={passwordRecovery ? '/reset-password' : '/signup'} state={{ from: returnTo }}>
+                  {passwordRecovery ? 'Request a new reset link' : 'Return to Sign Up'}
                 </Link>
-                <Link to="/login" state={{ from: returnTo }}>Go to Log In</Link>
+                {!passwordRecovery && <Link to="/login" state={{ from: returnTo }}>Go to Log In</Link>}
               </div>
             </>
           ) : (

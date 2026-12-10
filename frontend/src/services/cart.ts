@@ -2,12 +2,13 @@ import { getSession } from "./auth";
 import type { CartDetails } from "../types/cart";
 
 export type CreateCartInput = {
+  title: string;
   storeid: number;
   location: string;
   deadline: string;
   minimumamount: string;
   owneramount: string;
-  maxParticipantCount: number;
+  max_participant_count: number;
   notes: string | null;
   pickup_latitude?: string | null;
   pickup_longitude?: string | null;
@@ -18,7 +19,6 @@ export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
   owneruserid: number;
   status: "Active" | "Closed" | "Completed" | "Canceled";
   currentamount: string;
-  maxParticipantCount: number;
   pickup_latitude?: string | null;
   pickup_longitude?: string | null;
 };
@@ -114,6 +114,8 @@ export function toCard(cart: ApiCart): CartDetails{
   ),
   threshold: parseFloat(cart.minimumamount),
   curr: Number(cart.currentamount),
-  openSpots: cart.max_participant_count - cart.curr_participant_count,
- };
+  openSpots: Math.max(
+    0,
+    cart.max_participant_count - cart.curr_participant_count,
+  ),}
 }

@@ -6,33 +6,28 @@ import { joinCart } from '../../services/cart';
 import theme from "../../styles/theme.module.css";
 
 function formatTimeDiff(minutes: number): string {
-  // if at least 28 days, display the date itself
-  if (minutes >= 40320) {
-    const MILLIS_TO_MIN = 60000;
+  if (!Number.isFinite(minutes)) return "Deadline unavailable";
+
+  const remaining = Math.max(0, Math.ceil(minutes));
+  if (remaining === 0) return "Closed";
+
+  if (remaining >= 40320) {
     return Intl.DateTimeFormat("en-US", {
       dateStyle: "short",
-      timeStyle: "short"
-    }).format(new Date().getTime() + minutes * MILLIS_TO_MIN);
+      timeStyle: "short",
+    }).format(Date.now() + remaining * 60000);
   }
 
-  let output = "";
-  const MIN_TO_DAYS = 1440;
-  // first get days
-  if (minutes > MIN_TO_DAYS) {
-    output += `${Math.floor(minutes / MIN_TO_DAYS)}d `;
-    minutes %= MIN_TO_DAYS;
-  }
-  // then get hours
-  const MIN_TO_HOURS = 60;
-  if (minutes > MIN_TO_HOURS) {
-    output += `${Math.floor(minutes / MIN_TO_HOURS)}h `;
-    minutes %= MIN_TO_HOURS;
-  }
-  // finally, get minutes
-  if (minutes > 0)
-    output += `${minutes}m`;
+  const days = Math.floor(remaining / 1440);
+  const hours = Math.floor((remaining % 1440) / 60);
+  const mins = remaining % 60;
+  const parts: string[] = [];
 
-  return output.trim() + " left";
+  if (days) parts.push(`${days}d`);
+  if (hours) parts.push(`${hours}h`);
+  if (mins) parts.push(`${mins}m`);
+
+  return `${parts.join(" ")} left`;
 }
 
 /** Render the current cart data as cards. */
@@ -73,6 +68,8 @@ export function CartList({
     const initials = cartDetails.owner.split(' ').reduce((acc, e) => acc + e.charAt(0), '');
     // use this to make "spots" plural or singular in cart entry and also to make text red if true
     const oneSpotLeft = cartDetails.openSpots === 1;
+    const isFull = cartDetails.openSpots <= 0;
+    const isExpired = cartDetails.timeLeft <= 0;
     // use this to make text for time red if at most 15 m left
     const nearDeadline = cartDetails.timeLeft <= 15;
     // finally, use this to set the width of the progress bar
@@ -117,7 +114,7 @@ export function CartList({
         <button
           className="join-button"
           type="button"
-          disabled={joinedCarts.has(cartDetails.id)}
+          disabled={joinedCarts.has(cartDetails.id) || isFull || isExpired}
           onClick={() => {
             setAmount('');
             setError(null);
@@ -125,7 +122,7 @@ export function CartList({
           }}
         >
           <UserRoundPlus size={14} strokeWidth={3}/>
-          {joinedCarts.has(cartDetails.id) ? 'Joined' : 'Join Cart'}
+          {joinedCarts.has(cartDetails.id) ? "Joined": isExpired ? "Closed": isFull ? "Cart full" : "Join Cart"}
         </button>
       </div>
     );

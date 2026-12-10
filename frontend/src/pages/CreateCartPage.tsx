@@ -45,6 +45,11 @@ export function CreateCartPage() {
       setSubmitError("");
       setSubmitSuccess("");
       const formData = new FormData(e.currentTarget);
+      const title = String(formData.get("cart-name") ?? "").trim();
+      if (!title || title.length > 100) {
+        setSubmitError("Enter a cart name between 1 and 100 characters.");
+        return;
+      }
       const storeid = Number(formData.get("store"));
       const location = String(formData.get("location-input") ?? "").trim();
       const deadline = new Date(
@@ -87,12 +92,13 @@ export function CreateCartPage() {
       setIsSubmitting(true);
       try {
         const cart = await createCart({
+          title,
           storeid,
           location,
           deadline: deadline.toISOString(),
           minimumamount,
           owneramount: startingAmount,
-          maxParticipantCount,
+          max_participant_count: maxParticipantCount,
           notes: notes || null,
         });
         setSubmitSuccess(`Cart ${cart.cartid} created successfully.`);
