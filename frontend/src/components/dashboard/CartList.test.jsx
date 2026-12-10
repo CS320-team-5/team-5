@@ -13,7 +13,7 @@ const carts = [{
   timeLeft: 30,
   store: 'Market',
   pickupLocation: 'Lobby',
-  openSpots: 0,
+  openSpots: 2,
   threshold: 20,
   curr: 5,
 }]

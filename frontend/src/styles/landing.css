@@ -87,13 +87,13 @@
   margin-top: 28px;
 }
 
-.landing-page :is(.landing-button, .account-pill) {
+.landing-page :is(.landing-button, .landing-login) {
   min-height: 44px;
   font-size: 0.875rem;
   font-weight: 700;
 }
 
-.landing-page .account-pill {
+.landing-page .landing-login {
   padding: 8px 14px;
 }
 
@@ -155,7 +155,7 @@
   line-height: 1.1;
 }
 
-.landing-page :is(.landing-icon, .account-initials) {
+.landing-page :is(.landing-icon, .landing-initial) {
   background: var(--brand-subtle-color);
   color: var(--secondary-green);
 }
@@ -211,7 +211,7 @@
   gap: 8px;
 }
 
-.landing-page .account-initials {
+.landing-page .landing-initial {
   width: 25px;
   height: 25px;
   font-size: 0.6875rem;
@@ -275,10 +275,6 @@
     grid-row: 2;
     flex-wrap: wrap;
   }
-
-  .landing-page .banner-button {
-    font-size: 0.875rem;
-  }
 }
 
 @media (max-width: 400px) {
@@ -286,7 +282,7 @@
     gap: 4px;
   }
 
-  .landing-page #right-banner-part :is(.account-pill, .landing-button) {
+  .landing-page #right-banner-part :is(.landing-login, .landing-button) {
     padding-inline: 8px;
   }
 }

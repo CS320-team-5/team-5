@@ -51,17 +51,6 @@
   align-items: center;
 }
 
-.messaging-page .brand-icon,
-.messaging-page .banner-button[aria-current="page"] {
-  background: var(--brand-fill);
-  color: var(--on-brand-color);
-}
-
-.messaging-page .brand-icon {
-  padding: 5px;
-  border-radius: 8px;
-}
-
 .messaging-page .order-summary {
   flex-direction: row;
   justify-content: space-between;
@@ -378,18 +367,6 @@
 @media (max-width: 650px) {
   .messaging-page h1 {
     font-size: 22px;
-  }
-
-  .messaging-page .name {
-    display: none;
-  }
-
-  .messaging-page .pill {
-    padding: 5px;
-  }
-
-  .messaging-page .banner-button {
-    font-size: 14px;
   }
 
   .messaging-page .order-summary {

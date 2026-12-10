@@ -5,7 +5,7 @@ import { authErrorMessage, requestPasswordReset, updatePassword } from '../servi
 import { getAuthCallbackUrl } from '../auth/redirects'
 import ThemeToggle from '../components/ThemeToggle'
 import '../styles/signup.css'
-import '../styles/theme.css'
+import theme from '../styles/theme.module.css'
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate()
@@ -67,11 +67,11 @@ export default function ResetPasswordPage() {
   return (
     <main className="signup-page">
       <header className="signup-header">
-        <Link id="left-banner-part" to="/" aria-label="Co-Cart home">
+        <Link id="left-banner-part" className={theme["left-banner-part"]} to="/" aria-label="Co-Cart home">
           <ShoppingBasket color="var(--primary-green)" />
-          <span id="logo-title">Co-Cart</span>
+          <span id="logo-title" className={theme["logo-title"]}>Co-Cart</span>
         </Link>
-        <div className="banner-actions">
+        <div className={theme["banner-actions"]}>
           <ThemeToggle />
           <Link className="login-button" to="/login">Log In</Link>
         </div>

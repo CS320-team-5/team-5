@@ -1,6 +1,7 @@
 import { ArrowRight, MapPin, ShoppingBag, ShoppingBasket, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
 import Banner from '../components/Banner'
+import theme from '../styles/theme.module.css'
 import '../styles/landing.css'
 
 const exampleParticipants = [
@@ -16,10 +17,10 @@ function LandingPage() {
     <div className="landing-page">
       <Banner
         publicLinks={{
-          navigation: <a className="banner-button" href="#how-it-works">How it works</a>,
+          navigation: <a className={theme['banner-button']} href="#how-it-works">How it works</a>,
           account: (
             <>
-              <Link className="account-pill" to="/login">Log In</Link>
+              <Link className={`${theme['account-pill']} landing-login`} to="/login">Log In</Link>
               <Link className="landing-button" to="/signup">Sign Up</Link>
             </>
           ),
@@ -67,7 +68,7 @@ function LandingPage() {
                 {exampleParticipants.map(({ name, role }) => (
                   <li className="landing-example-row" key={name}>
                     <span>
-                      <span className="account-initials" aria-hidden="true">{name[0]}</span>
+                      <span className={`${theme['account-initials']} landing-initial`} aria-hidden="true">{name[0]}</span>
                       {name}
                     </span>
                     <strong>{role}</strong>

@@ -1,6 +1,7 @@
 import { Moon, Sun } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { saveTheme } from '../theme'
+import theme from '../styles/theme.module.css'
 
 const colorSchemeQuery = '(prefers-color-scheme: dark)'
 
@@ -29,7 +30,7 @@ export default function ThemeToggle() {
   return (
     <button
       type="button"
-      className="theme-toggle"
+      className={theme['theme-toggle']}
       aria-label="Dark mode"
       aria-pressed={dark}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}

@@ -108,14 +108,14 @@
 }
 
 /* rule for page background/general details */
-#page-structure {
+.page-structure {
   background-color: var(--page-bg-color);
   min-height: 100vh;
   padding: 16px 24px;
 }
 
 /* use these for form submission buttons at the end of the page */
-#submitFormBtn {
+.submitFormBtn {
   width: 100%;
   height: 52px;
   border-radius: 8px;
@@ -123,12 +123,12 @@
   background-color: var(--brand-fill);
   border: none;
 }
-#submitFormBtn:hover {
+.submitFormBtn:hover {
   background-color: var(--brand-fill-strong);
 }
 
 /* STYLES REQUIRED FOR THE BANNER */
-#banner {
+.banner {
   position: sticky;
   top: 0;
   z-index: 9999;
@@ -139,22 +139,21 @@
   padding: 8px 0;
   background: var(--page-bg-color);
 }
-#center-banner-part,
-#left-banner-part,
-#right-banner-part {
+.center-banner-part,
+.left-banner-part,
+.right-banner-part {
   display: flex;
   align-items: center;
 }
-#left-banner-part {
+.left-banner-part {
   justify-self: start;
   gap: 8px;
   text-decoration: none;
 }
-#center-banner-part {
+.center-banner-part {
   gap: 4px;
-
 }
-#right-banner-part {
+.right-banner-part {
   justify-self: end;
 }
 
@@ -169,7 +168,7 @@
   flex-shrink: 0;
 }
 
-.banner-actions :is(.name, .pill) {
+.banner-actions .name {
   max-width: clamp(68px, 18vw, 180px);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -200,17 +199,17 @@
 }
 
 @media (max-width: 850px) {
-  :is(.dashboard-page, #create-cart-page) > #banner {
+  :global(:is(.dashboard-page, #create-cart-page)) > .banner {
     grid-template-columns: 1fr auto;
   }
 
-  :is(.dashboard-page, #create-cart-page) > #banner #center-banner-part {
+  :global(:is(.dashboard-page, #create-cart-page)) > .banner .center-banner-part {
     grid-column: 1 / -1;
     grid-row: 2;
     flex-wrap: wrap;
   }
 
-  :is(.dashboard-page, #create-cart-page) > #banner #right-banner-part {
+  :global(:is(.dashboard-page, #create-cart-page)) > .banner .right-banner-part {
     grid-column: 2;
     grid-row: 1;
   }
@@ -227,7 +226,7 @@
   }
 }
 /* Style for the "Co-Cart" text next to the logo in the top left */
-#logo-title {
+.logo-title {
   font-family: "Outfit", sans-serif;
   font-optical-sizing: auto;
   font-weight: bold;
@@ -250,9 +249,22 @@
   cursor: pointer;
   color: var(--general-text-color);
 }
-.banner-button:hover {
+.banner-button:hover,
+:global(.messaging-page) .banner-button[aria-current="page"] {
   background: var(--brand-fill);
   color: var(--on-brand-color);
+}
+
+@media (max-width: 650px) {
+  :global(.messaging-page) .banner-button {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 620px) {
+  :global(.landing-page) .banner-button {
+    font-size: 0.875rem;
+  }
 }
 
 /* Style for the Account Pill on the right side of the banner (Initials, Full Name) */
@@ -295,7 +307,7 @@
   - "Messages" on messages page
 */
 /* rules for "Active Community Carts" section */
-#page-title {
+.page-title {
   margin: 0;
   font-size: 32px;
   font-family: "Outfit", sans-serif;
@@ -304,7 +316,7 @@
 }
 
 /* summary/info text -- general information */
-.info-text {
+.info-text, .small-text {
   font-family: "Plus Jakarta Sans", sans-serif;
   font-weight: normal;
   font-size: 14px;
@@ -313,4 +325,9 @@
 /* can use this alongside info text to make smaller text */
 .small-font {
   font-size: 12px;
+}
+
+.small-text {
+  font-size: 12px;
+  font-weight: bold;
 }

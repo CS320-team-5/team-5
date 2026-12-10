@@ -1,5 +1,5 @@
-import { Link } from "react-router";
-import "../styles/theme.css";
+import { Link, NavLink } from "react-router";
+import theme from "../styles/theme.module.css";
 import { ShoppingBasket } from "lucide-react";
 import AppHomeLink from "./AppHomeLink";
 import ThemeToggle from "./ThemeToggle";
@@ -73,22 +73,22 @@ function BannerAccount() {
     (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : "")
   ).toUpperCase();
   return profileStatus === "loading" ? (
-    <div className="account-pill" role="status">
+    <div className={theme["account-pill"]} role="status">
       Loading account…
     </div>
   ) : profileStatus === "error" ? (
-    <Link to="/settings" className="account-pill">
+    <Link to="/settings" className={theme["account-pill"]}>
       Account
     </Link>
   ) : profile ? (
-    <Link to="/settings" aria-label="Account Settings" className="account-pill">
-      <span className="account-initials" aria-hidden="true">
+    <Link to="/settings" aria-label="Account Settings" className={theme["account-pill"]}>
+      <span className={theme["account-initials"]} aria-hidden="true">
         {initials}
       </span>
-      <span className="name">{displayName}</span>
+      <span className={theme.name}>{displayName}</span>
     </Link>
   ) : (
-    <Link to="/login" className="account-pill">
+    <Link to="/login" className={theme["account-pill"]}>
       Log In
     </Link>
   );
@@ -100,22 +100,22 @@ type BannerProps = {
 
 function Banner({ publicLinks }: BannerProps) {
   return (
-    <header id="banner">
+    <header id="banner" className={theme.banner}>
       <AppHomeLink label="Co-Cart home">
         <ShoppingBasket color="var(--primary-green)" aria-hidden="true" />
-        <span id="logo-title">Co-Cart</span>
+        <span id="logo-title" className={theme["logo-title"]}>Co-Cart</span>
       </AppHomeLink>
-      <nav id="center-banner-part" aria-label={publicLinks ? "Main navigation" : "Dashboard navigation"}>
+      <nav id="center-banner-part" className={theme["center-banner-part"]} aria-label={publicLinks ? "Main navigation" : "Dashboard navigation"}>
         {publicLinks?.navigation}
-        <Link className="banner-button" to="/dashboard" aria-current={publicLinks ? undefined : "page"}>Browse Carts</Link>
+        <NavLink className={theme["banner-button"]} to="/dashboard">Browse Carts</NavLink>
         {!publicLinks && (
           <>
-            <Link className="banner-button" to="/create" aria-current="page">Start a Cart</Link>
-            <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
+            <NavLink className={theme["banner-button"]} to="/create">Start a Cart</NavLink>
+            <NavLink className={theme["banner-button"]} to="/messages">My Carts</NavLink>
           </>
         )}
       </nav>
-      <div id="right-banner-part" className="banner-actions">
+      <div id="right-banner-part" className={`${theme["right-banner-part"]} ${theme["banner-actions"]}`}>
         <ThemeToggle />
         {publicLinks ? publicLinks.account : <BannerAccount />}
       </div>
