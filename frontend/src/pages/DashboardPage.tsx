@@ -49,7 +49,13 @@ function DashboardPage() {
         filterList={sampleFilters}
         onJoined={(cartId, amount) => {
           setCartList((current) => current.map((cart) =>
-            cart.id === cartId ? { ...cart, curr: cart.curr + amount } : cart
+            cart.id === cartId
+              ? {
+                  ...cart,
+                  curr: cart.curr + amount,
+                  openSpots: Math.max(0, cart.openSpots - 1),
+                }
+              : cart
           ));
         }}
       />
