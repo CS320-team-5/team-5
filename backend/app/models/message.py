@@ -1,7 +1,7 @@
 """Models matching the existing public.message Supabase table."""
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 
 class MessageCreate(BaseModel):
@@ -27,3 +27,12 @@ class Message(BaseModel):
     userid: int
     messagetext: str
     timestamp: datetime
+
+class MessageCursor(BaseModel):
+    timestamp: AwareDatetime
+    messageid: int = Field(gt=0)
+
+
+class MessagePage(BaseModel):
+    items: list[Message]
+    next_cursor: MessageCursor | None = None

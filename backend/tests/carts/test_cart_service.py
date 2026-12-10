@@ -42,13 +42,13 @@ def test_create_cart_calls_owner_function(cart_row, session):
     session.user_id = 7
     session.db.rpc.return_value.execute.return_value.data = [row]
     result = cart_service.create_cart(
-        body=CartCreate(storeid=1,location="Amherst",deadline="2026-12-01T18:00:00-05:00",minimumamount="25.00",owneramount="10.50",
+        body=CartCreate(storeid=1, title="My Cart", location="Amherst",deadline="2026-12-01T18:00:00-05:00",minimumamount="25.00",owneramount="10.50",
         ),
         session=session,
     )
     session.db.rpc.assert_called_once_with(
         "create_cart_with_owner",
-        {"p_storeid": 1,"p_location": "Amherst","p_deadline": "2026-12-01T18:00:00-05:00","p_minimumamount": "25.00","p_owner_amount": "10.50", "p_notes": None, "p_pickup_latitude": None, "p_pickup_longitude": None,},
+        {"p_storeid": 1, "p_title": "My Cart", "p_max_participant_count": 2,"p_location": "Amherst","p_deadline": "2026-12-01T18:00:00-05:00","p_minimumamount": "25.00","p_owner_amount": "10.50", "p_notes": None, "p_pickup_latitude": None, "p_pickup_longitude": None,},
     )
     session.db.table.assert_not_called()
     assert result.owneruserid == 7
@@ -86,6 +86,7 @@ def test_nonowner_cannot_change_cart(
 def test_create_past_deadline_does_not_insert(session):
     body = CartCreate(
         storeid=1,
+        title="Test Cart",
         deadline=FIXED_NOW - timedelta(seconds=1),
         minimumamount="25.00",
         owneramount="1.00",
@@ -98,7 +99,7 @@ def test_create_past_deadline_does_not_insert(session):
 # Checks that a deadline set to the current time is rejected before saving.
 def test_create_deadline_equal_to_now_does_not_insert(session):
     body = CartCreate(
-        storeid=1, deadline=FIXED_NOW, minimumamount="25.00", owneramount="1.00"
+        storeid=1, title="Test Cart", deadline=FIXED_NOW, minimumamount="25.00", owneramount="1.00"
     )
     with pytest.raises(HTTPException) as error:
         cart_service.create_cart(body=body, session=session)

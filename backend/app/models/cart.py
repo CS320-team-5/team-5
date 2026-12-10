@@ -1,6 +1,6 @@
 from decimal import Decimal
 from typing import Literal
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator, field_validator
 
 
 
@@ -11,7 +11,9 @@ CartTransition = Literal["Closed", "Completed", "Canceled"]
 
 class CartBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    title: str | None = Field(default=None, max_length=100)
     storeid: int = Field(gt=0)
+    title: str | None = Field(default=None, max_length=100)
     location: str | None = Field(default=None, max_length=255)
     pickup_latitude: Decimal | None = Field(default=None, ge=Decimal("-90"), le=Decimal("90"), max_digits=9, decimal_places=6)
     pickup_longitude: Decimal | None = Field(default=None, ge=Decimal("-180"), le=Decimal("180"), max_digits=9, decimal_places=6)
@@ -26,14 +28,18 @@ class CartBase(BaseModel):
         if (self.pickup_latitude is None) != (self.pickup_longitude is None):
             raise ValueError("Pickup latitude and longitude must both be set or both be null")
         return self
-
 class CartCreate(CartBase):
+    title: str = Field(min_length=1, max_length=100)
     owneramount: Decimal = Field(
         gt=0,
         max_digits=10,
         decimal_places=2,
     )
-
+    max_participant_count: int = Field(default=2, ge=2, le=10)
+    @field_validator("title", mode="before")
+    @classmethod
+    def clean_title(cls, value):
+        return value.strip() if isinstance(value, str) else value
 class CartUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     storeid: int | None = Field(default=None, gt=0)
@@ -63,7 +69,8 @@ class Cart(CartBase):
     owneruserid: int
     status: CartStatus = "Active"
     max_cart_participants: int | None = None
-    curr_participant_count: int | None = None # these two lines are a temporray fix until we decide whetehr or not we should have max particpants
-    max_participant_count: int | None = None # these two lines are a temporray fix until we decide whetehr or not we should have max particpants
+    curr_participant_count: int | None = None
+    max_participant_count: int | None = None
+    max_cart_participants: int | None = None
     created_at: AwareDatetime | None = None
     currentamount: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=10, decimal_places=2,)

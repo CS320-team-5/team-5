@@ -5,9 +5,12 @@ from ..models.cart import Cart
 from fastapi import HTTPException
 from httpx import RequestError
 from postgrest.exceptions import APIError
-
+from datetime import datetime
 from ..dependencies.auth import AuthSession
-from ..models.message import Message, MessageCreate, MessageUpdate
+from ..models.message import (
+    Message, MessageCreate, MessageUpdate,
+    MessageCursor, MessagePage,
+)
 from ..repositories import message as repository
 
 
@@ -103,3 +106,32 @@ def delete_message(session: AuthSession, message_id: int) -> None:
         _db_error(error)
     if not deleted:
         raise HTTPException(403, "Message delete was not permitted")
+
+def get_cart_message_page(
+    session: AuthSession,
+    cart_id: int,
+    limit: int,
+    before_timestamp: datetime | None = None,
+    before_messageid: int | None = None,
+) -> MessagePage:
+    if (before_timestamp is None) != (before_messageid is None):
+        raise HTTPException(422, "Both cursor fields are required")
+    _access_cart(session, cart_id)
+    try:
+        rows, has_more = repository.list_cart_message_page(
+            session.db,
+            cart_id,
+            limit,
+            before_timestamp.isoformat() if before_timestamp else None,
+            before_messageid,
+        )
+    except (APIError, RequestError) as error:
+        _db_error(error)
+    items = [Message.model_validate(row) for row in rows]
+    cursor = None
+    if has_more and items:
+        cursor = MessageCursor(
+            timestamp=items[0].timestamp,
+            messageid=items[0].messageid,
+        )
+    return MessagePage(items=items, next_cursor=cursor)

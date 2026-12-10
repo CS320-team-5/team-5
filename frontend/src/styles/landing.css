@@ -1,151 +1,288 @@
-.landing-page main {
-  text-align: center;
-}
-
-.landing-page h1 {
-  margin: 0;
-  font-size: 2.5rem;
-}
-
 .landing-page {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 0 24px;
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  min-height: 100vh;
+  padding: 16px clamp(16px, 4vw, 48px) 20px;
+  background: var(--page-bg-color);
+  color: var(--general-text-color);
+  font-family: var(--general-font);
 }
 
-.landing-page header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 0;
-  border-bottom: 1px solid #e5e7eb;
+.landing-page #banner,
+.landing-page main,
+.landing-page footer {
+  width: min(100%, 1160px);
+  margin-inline: auto;
 }
 
-.landing-page .logo {
-  color: #285b40;
-  font-size: 24px;
-  font-weight: bold;
-  text-decoration: none;
+.landing-page :is(#left-banner-part, #right-banner-part) {
+  white-space: nowrap;
 }
 
-.landing-page nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  font-size: 14px;
+.landing-page #right-banner-part {
+  gap: 8px;
 }
 
-.landing-page nav > a:not(.button) {
-  color: #4b5563;
+.landing-page main {
+  padding-top: clamp(24px, 4vw, 48px);
+}
+
+.landing-page :is(h1, h2, h3) {
+  margin: 0;
+  color: var(--title-text-color);
+  font-family: var(--title-font);
+  font-weight: 700;
 }
 
 .landing-page p {
-  margin: 0.75rem 0 0;
-  color: #4b5563;
-  line-height: 1.6;
+  margin: 0;
 }
 
-.landing-page .hero {
+.landing-page a:focus-visible {
+  outline: 2px solid var(--secondary-green);
+  outline-offset: 3px;
+}
+
+.landing-page :is(#get-started, #how-it-works) {
+  scroll-margin-top: 112px;
+}
+
+.landing-page :is(.landing-hero, .landing-example-cart, .landing-steps > li) {
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+}
+
+.landing-page :is(.landing-example-cart, .landing-steps > li) {
+  border-radius: 12px;
+}
+
+.landing-page .landing-hero {
   display: grid;
-  grid-template-columns: 3fr 2fr;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 24px;
-  padding: 64px 0;
+  gap: clamp(24px, 4vw, 56px);
+  padding: clamp(24px, 4vw, 48px);
+  border-radius: 24px;
+  box-shadow: 0 8px 24px rgb(11 28 48 / 4%);
 }
 
-.landing-page .delivery-picture {
+.landing-page .landing-intro h1 {
+  max-width: 15ch;
+  font-size: clamp(2.25rem, 4.4vw, 3.5rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+
+.landing-page .landing-intro p {
+  max-width: 43ch;
+  margin-top: 18px;
+  font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+  line-height: 1.7;
+}
+
+.landing-page .landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.landing-page :is(.landing-button, .landing-login) {
+  min-height: 44px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.landing-page .landing-login {
+  padding: 8px 14px;
+}
+
+.landing-page .landing-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--brand-fill-strong);
+  color: var(--on-brand-color);
+  text-decoration: none;
+}
+
+.landing-page .landing-button:hover {
+  background: var(--hero-fill-hover);
+}
+
+.landing-page .landing-button-secondary {
+  border-color: var(--brand-border-color);
+  background: var(--surface-color);
+  color: var(--secondary-green);
+}
+
+.landing-page .landing-button-secondary:hover {
+  background: var(--brand-subtle-hover-color);
+}
+
+.landing-page .landing-example {
+  padding: clamp(16px, 3vw, 34px);
+  border-radius: 16px;
+  background: linear-gradient(145deg, var(--example-gradient-start) 35%, var(--example-gradient-end));
+}
+
+.landing-page .landing-example-cart {
+  width: min(100%, 360px);
+  margin-inline: auto;
+  padding: clamp(14px, 2vw, 20px);
+  box-shadow: 0 8px 20px rgb(11 28 48 / 8%);
+}
+
+.landing-page .landing-example-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.landing-page .landing-example-header p {
+  margin-bottom: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.landing-page .landing-example-header h2 {
+  font-size: 1.375rem;
+  line-height: 1.1;
+}
+
+.landing-page :is(.landing-icon, .landing-initial) {
+  background: var(--brand-subtle-color);
+  color: var(--secondary-green);
+}
+
+.landing-page .landing-icon {
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 11px;
+  border-radius: 10px;
+}
+
+.landing-page .landing-example-progress {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface-muted-color);
+}
+
+.landing-page .landing-example-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 0.8125rem;
+}
+
+.landing-page .landing-example-row strong {
+  color: var(--secondary-green);
+  white-space: nowrap;
+}
+
+.landing-page progress {
   display: block;
   width: 100%;
-  max-width: 320px;
-  height: auto;
-  justify-self: center;
+  height: 8px;
+  margin-top: 8px;
+  accent-color: var(--secondary-green);
 }
 
-.landing-page .hero h1 {
-  max-width: 640px;
-  margin: 0 0 20px;
-  font-size: 42px;
-  line-height: 1.2;
-}
-
-.landing-page .hero p {
-  max-width: 600px;
-  margin-bottom: 28px;
-}
-
-.landing-page .button {
-  display: inline-block;
-  padding: 10px 18px;
-  border: 1px solid #285b40;
-  border-radius: 4px;
-  background: #285b40;
-  color: white;
-  font: inherit;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.landing-page .button:hover {
-  background: #1f4732;
-}
-
-.landing-page .button-outline {
-  background: transparent;
-  color: #285b40;
-}
-
-.landing-page .button-outline:hover {
-  background: #edf3ee;
-}
-
-.landing-page .steps {
+.landing-page .landing-contributions {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-  margin: 24px 0 48px;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.landing-page .steps h3 {
-  font-size: 18px;
+.landing-page .landing-contributions li > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.landing-page .get-started {
-  margin-bottom: 40px;
-  padding: 24px;
-  background: #edf3ee;
-  border-radius: 6px;
+.landing-page .landing-initial {
+  width: 25px;
+  height: 25px;
+  font-size: 0.6875rem;
 }
 
-.landing-page .get-started h2 {
-  margin-top: 0;
+.landing-page #how-it-works {
+  margin-top: clamp(28px, 4vw, 48px);
+}
+
+.landing-page #how-it-works h2 {
+  margin-bottom: 16px;
+  font-size: 1.875rem;
+}
+
+.landing-page .landing-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-page .landing-steps li {
+  padding: 22px;
+}
+
+.landing-page .landing-steps h3 {
+  margin: 12px 0 6px;
+  font-size: 1.25rem;
+}
+
+.landing-page .landing-steps p {
+  font-size: 0.875rem;
+  line-height: 1.65;
 }
 
 .landing-page footer {
-  padding: 24px 0;
-  border-top: 1px solid #e5e7eb;
-  color: #6b7280;
-  font-size: 14px;
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.8125rem;
+  text-align: center;
 }
 
-@media (max-width: 650px) {
-  .landing-page .hero {
-    grid-template-columns: 1fr;
-    padding: 40px 0;
+@media (max-width: 760px) {
+  .landing-page .landing-hero,
+  .landing-page .landing-steps {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  .landing-page .delivery-picture {
-    max-width: 240px;
-  }
-
-  .landing-page .hero h1 {
-    font-size: 32px;
-  }
-
-  .landing-page .steps {
-    grid-template-columns: 1fr;
+@media (max-width: 620px) {
+  .landing-page #banner {
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px;
+  }
+
+  .landing-page #center-banner-part {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 400px) {
+  .landing-page #right-banner-part {
+    gap: 4px;
+  }
+
+  .landing-page #right-banner-part :is(.landing-login, .landing-button) {
+    padding-inline: 8px;
   }
 }
