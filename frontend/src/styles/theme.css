@@ -5,7 +5,7 @@
   --general-text-color: #3D4A42; /* for any other text */
   --user-account-color: #86F8C2; /* for user account color in banner */
   --warning-text-color: #B5260B; /* warnings about "low" quantity (ex: cart deadline soon, money required for cart) */
-  --title-font: "Outfit", serif;
+  --title-font: "Outfit", system-ui, sans-serif;
   --general-font: "Plus Jakarta Sans", sans-serif;
   --page-bg-color: #F8F9FF;
 }

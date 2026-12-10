@@ -1,63 +1,106 @@
+import { ArrowRight, MapPin, ShoppingBag, ShoppingBasket, UsersRound } from 'lucide-react'
 import { Link } from 'react-router'
+import Banner from '../components/Banner'
 import '../styles/landing.css'
+
+const exampleParticipants = [
+  { name: 'Alex', role: 'Host' },
+  { name: 'Sam', role: 'Member' },
+]
+const deliveryMinimum = 50
+const contributed = 35
+const exampleProgress = `$${contributed} of $${deliveryMinimum}`
 
 function LandingPage() {
   return (
     <div className="landing-page">
-      <header>
-        <a className="logo" href="#">CoCart</a>
-        <nav aria-label="Main navigation">
-          <a href="#how-it-works">How it works</a>
-          <Link to="/dashboard">Browse carts</Link>
-          <Link className="button" to="/login">Log in</Link>
-          <Link className="button" to="/signup">Sign up</Link>
-        </nav>
-      </header>
+      <Banner
+        publicLinks={{
+          navigation: <a className="banner-button" href="#how-it-works">How it works</a>,
+          account: (
+            <>
+              <Link className="account-pill" to="/login">Log In</Link>
+              <Link className="landing-button" to="/signup">Sign Up</Link>
+            </>
+          ),
+        }}
+      />
 
       <main>
-        <section className="hero">
-          <div>
-            <h1>Meet the delivery minimum, together.</h1>
+        <section className="landing-hero" aria-labelledby="landing-title">
+          <div className="landing-intro">
+            <h1 id="landing-title">Meet the delivery minimum, together.</h1>
             <p>
-              Create or join a cart at your favorite store and find another
-              shopper to combine orders with. Get in touch, confirm payment
-              details, and coordinate pickup together.
+              Find someone nearby to share an order from your favorite store,
+              reach the delivery minimum, and plan pickup together.
             </p>
-            <a className="button" href="#get-started">Get started</a>
+            <div className="landing-actions" id="get-started">
+              <Link className="landing-button" to="/dashboard">
+                Find a cart <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+              <Link className="landing-button landing-button-secondary" to="/create">Start a cart</Link>
+            </div>
           </div>
-          <img className="delivery-picture" src="/delivery.svg" alt="Two delivery bags and a takeout box" width="320" height="280" />
+
+          <div className="landing-example">
+            <div className="landing-example-cart">
+              <div className="landing-example-header">
+                <ShoppingBag className="landing-icon" aria-hidden="true" />
+                <div>
+                  <p>Example cart</p>
+                  <h2>Grocery order</h2>
+                </div>
+              </div>
+              <div className="landing-example-progress">
+                <div className="landing-example-row">
+                  <span id="example-minimum">Delivery minimum</span>
+                  <strong>{exampleProgress}</strong>
+                </div>
+                <progress
+                  value={contributed}
+                  max={deliveryMinimum}
+                  aria-labelledby="example-minimum"
+                  aria-valuetext={exampleProgress}
+                />
+              </div>
+              <ul className="landing-contributions" aria-label="Example participants" role="list">
+                {exampleParticipants.map(({ name, role }) => (
+                  <li className="landing-example-row" key={name}>
+                    <span>
+                      <span className="account-initials" aria-hidden="true">{name[0]}</span>
+                      {name}
+                    </span>
+                    <strong>{role}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </section>
 
-        <section id="how-it-works">
-          <h2>How it works</h2>
-          <div className="steps">
-            <article>
-              <h3>1. Create or join a cart</h3>
-              <p>Start a shopping cart at your favorite store or join an existing one.</p>
-            </article>
-            <article>
-              <h3>2. Find another shopper</h3>
-              <p>Connect with someone who wants to combine their order with yours.</p>
-            </article>
-            <article>
-              <h3>3. Get in touch and confirm payments</h3>
-              <p>Discuss payment details with the other shopper and agree on a pickup plan.</p>
-            </article>
-            <article>
-              <h3>4. Enjoy the benefits</h3>
-              <p>Meet the delivery minimum and enjoy the benefits of your combined purchase.</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="get-started" id="get-started">
-          <h2>Ready to order together?</h2>
-          <p>Create or join a cart and find someone to shop with.</p>
-          <Link className="button" to="/signup">Sign up</Link>
+        <section id="how-it-works" aria-labelledby="landing-steps-title">
+          <h2 id="landing-steps-title">How it works</h2>
+          <ol className="landing-steps" role="list">
+            <li>
+              <ShoppingBasket className="landing-icon" aria-hidden="true" />
+              <h3>Find or start a cart</h3>
+              <p>Browse group orders nearby or start a cart at your favorite store.</p>
+            </li>
+            <li>
+              <UsersRound className="landing-icon" aria-hidden="true" />
+              <h3>Combine your orders</h3>
+              <p>Team up with other shoppers to reach the store’s delivery minimum.</p>
+            </li>
+            <li>
+              <MapPin className="landing-icon" aria-hidden="true" />
+              <h3>Coordinate pickup</h3>
+              <p>Use the cart chat to confirm payment details and agree on a pickup spot.</p>
+            </li>
+          </ol>
         </section>
       </main>
 
-      <footer>CoCart — Shared orders, easier pickups.</footer>
+      <footer>Co-Cart · Est. 2026</footer>
     </div>
   )
 }

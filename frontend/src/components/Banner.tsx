@@ -3,13 +3,11 @@ import "../styles/theme.css";
 import { ShoppingBasket } from "lucide-react";
 import AppHomeLink from "./AppHomeLink";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { getCurrentUser, type UserProfile } from "../services/user";
 import { useAuth } from "../auth/AuthContext";
-/**
- * Banner appearing on the Active Carts, Cart Creation, Messaging, and Settings pages
- */
-function Banner() {
+
+function BannerAccount() {
   const { session, status: authStatus } = useAuth();
   const accessToken = session?.access_token;
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -73,40 +71,50 @@ function Banner() {
     nameParts[0][0] +
     (nameParts.length > 1 ? nameParts[nameParts.length - 1][0] : "")
   ).toUpperCase();
+  return profileStatus === "loading" ? (
+    <div id="right-banner-part" className="account-pill" role="status">
+      Loading account…
+    </div>
+  ) : profileStatus === "error" ? (
+    <Link id="right-banner-part" to="/settings" className="account-pill">
+      Account
+    </Link>
+  ) : profile ? (
+    <Link id="right-banner-part" to="/settings" aria-label="Account Settings" className="account-pill">
+      <span className="account-initials" aria-hidden="true">
+        {initials}
+      </span>
+      <span className="name">{displayName}</span>
+    </Link>
+  ) : (
+    <Link id="right-banner-part" to="/login" className="account-pill">
+      Log In
+    </Link>
+  );
+}
+
+type BannerProps = {
+  publicLinks?: { navigation: ReactNode; account: ReactNode };
+};
+
+function Banner({ publicLinks }: BannerProps) {
   return (
     <header id="banner">
       <AppHomeLink label="Co-Cart home">
-        <ShoppingBasket color="var(--primary-green)"/>
+        <ShoppingBasket color="var(--primary-green)" aria-hidden="true" />
         <span id="logo-title">Co-Cart</span>
       </AppHomeLink>
-      <nav id="center-banner-part" aria-label="Dashboard navigation">
-        <Link className="banner-button" to="/dashboard" aria-current="page">Browse Carts</Link>
-        <Link className="banner-button" to="/create" aria-current="page">Start a Cart</Link>
-        <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
+      <nav id="center-banner-part" aria-label={publicLinks ? "Main navigation" : "Dashboard navigation"}>
+        {publicLinks?.navigation}
+        <Link className="banner-button" to="/dashboard" aria-current={publicLinks ? undefined : "page"}>Browse Carts</Link>
+        {!publicLinks && (
+          <>
+            <Link className="banner-button" to="/create" aria-current="page">Start a Cart</Link>
+            <Link className="banner-button" to="/messages" aria-current="page">My Carts</Link>
+          </>
+        )}
       </nav>
-      {profileStatus === "loading" ? (
-        <div id="right-banner-part" className="account-pill" role="status">
-          Loading account…
-        </div>
-      ) : profileStatus === "error" ? (
-        <Link
-          id="right-banner-part" to="/settings" className="account-pill">
-          Account
-        </Link>
-      ) : profile ? (
-        <Link
-          id="right-banner-part" to="/settings" aria-label="Account Settings" className="account-pill">
-          <span className="account-initials" aria-hidden="true">
-            {initials}
-          </span>
-          <span className="name">{displayName}</span>
-        </Link>
-      ) : (
-        <Link
-          id="right-banner-part" to="/login" className="account-pill">
-          Log In
-        </Link>
-      )}
+      {publicLinks ? <div id="right-banner-part">{publicLinks.account}</div> : <BannerAccount />}
     </header>
   );
 }
