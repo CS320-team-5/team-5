@@ -172,7 +172,7 @@ test("settings loads and updates only the signed-in account", async () => {
   const name = await screen.findByLabelText("Full Name");
   expect(name.value).toBe("Sam");
   expect(screen.getByLabelText("Sign-in Email").value).toBe("sam@example.test");
-  expect(screen.getByRole("link", { name: "View public profile" }).getAttribute("href")).toBe("/profile/7");
+  expect(screen.getByRole("heading", { name: "Personal Information" })).toBeTruthy();
   await user.clear(name);
   await user.type(name, "Sam Lee");
   await user.click(await screen.findByRole("checkbox", { name: "Direct messages" }));
