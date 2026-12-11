@@ -12,6 +12,10 @@ export function formatProfileRating(rating?: number | null) {
   return rating == null ? undefined : `${rating.toFixed(1)}/5`;
 }
 
+export function isVerifiedUser(contributionCount?: number, rating?: number | null) {
+  return contributionCount != null && contributionCount > 5 && rating != null && rating >= 3;
+}
+
 export function contributionTotals(data?: ProfileActivity) {
   if (!data?.contributionsComplete) return {};
   const count = data.contributions.length;

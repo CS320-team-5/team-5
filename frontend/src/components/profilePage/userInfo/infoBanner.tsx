@@ -1,4 +1,4 @@
-import { MapPin, Star } from "lucide-react";
+import { Check, MapPin, Star } from "lucide-react";
 import type { PublicUser, UserProfile } from "../../../services/user";
 
 export function RatingStars({ rating, decorative = false }: { rating: number; decorative?: boolean }) {
@@ -31,18 +31,22 @@ export function RatingStars({ rating, decorative = false }: { rating: number; de
   );
 }
 
-export default function InfoBanner({ user, overview = false, publicOverview = false, rating }: {
+export default function InfoBanner({ user, overview = false, publicOverview = false, rating, verified = false }: {
   user: PublicUser | UserProfile;
   overview?: boolean;
   publicOverview?: boolean;
   rating?: number | null;
+  verified?: boolean;
 }) {
   const name = user.name?.trim() || `User ${user.userid}`;
   return (
     <header className="profile-identity">
       <span className="profile-avatar" aria-hidden="true">{Array.from(name)[0].toUpperCase()}</span>
       <div>
-        <h1>{name}</h1>
+        <h1 className="profile-name">
+          {name}
+          {verified && <span className="profile-verified-badge" role="img" aria-label="Verified user"><Check size={13} aria-hidden="true" /></span>}
+        </h1>
         <div className="profile-meta">
           {overview && "location" in user && user.location && <span><MapPin size={13} />{user.location}</span>}
           {rating != null && <span><RatingStars rating={rating} decorative /> <strong>{rating.toFixed(1)}/5</strong></span>}

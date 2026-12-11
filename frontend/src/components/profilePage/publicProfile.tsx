@@ -3,7 +3,7 @@ import { useParams } from "react-router";
 import Banner from "../Banner";
 import { useAuth } from "../../auth/AuthContext";
 import { errorMessage, getAccountApi, getProfileRatingCounts, getPublicUser, getPublicUserActivity, type PublicUser } from "../../services/user";
-import { profileRating } from "./profileFormatting";
+import { isVerifiedUser, profileRating } from "./profileFormatting";
 import Footer from "./footer";
 import InfoBanner from "./userInfo/infoBanner";
 import LeaveReview from "./userInfo/leaveReview";
@@ -106,7 +106,12 @@ function PublicProfileContent({ userId }: { userId: number }) {
         {validId && !user && !profileError && <p role="status">Loading profile…</p>}
         {user && (
           <>
-            <InfoBanner user={user} publicOverview rating={rating} />
+            <InfoBanner
+              user={user}
+              publicOverview
+              rating={rating}
+              verified={isVerifiedUser(participation?.contributionCount, rating)}
+            />
             <div>
               {participationError && <p role="alert">{participationError}</p>}
               {!participation && !participationError && <p className="profile-muted" role="status">Loading public community activity…</p>}
