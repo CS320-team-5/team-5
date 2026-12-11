@@ -4,7 +4,7 @@ import { ShoppingBasket } from "lucide-react";
 import AppHomeLink from "./AppHomeLink";
 import ThemeToggle from "./ThemeToggle";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentUser, type UserProfile } from "../services/user";
 import { useAuth } from "../auth/AuthContext";
 
@@ -15,6 +15,10 @@ function BannerAccount() {
   const [profileStatus, setProfileStatus] = useState<
     "loading" | "ready" | "error"
   >("loading");
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -66,6 +70,33 @@ function BannerAccount() {
     };
   }, [accessToken, authStatus]);
 
+    useEffect(() => {
+      function handleClickOutside(
+        event: MouseEvent
+      ) {
+        if (
+          menuRef.current &&
+          !menuRef.current.contains(
+            event.target as Node
+          )
+        ) {
+          setMenuOpen(false);
+        }
+      }
+
+      document.addEventListener(
+        "mousedown",
+        handleClickOutside
+      );
+
+      return () => {
+        document.removeEventListener(
+          "mousedown",
+          handleClickOutside
+        );
+      };
+    }, []);
+
   const displayName = profile?.name?.trim() || "Your Account";
   const nameParts = displayName.split(/\s+/);
   const initials = (
@@ -81,12 +112,59 @@ function BannerAccount() {
       Account
     </Link>
   ) : profile ? (
-    <Link to="/settings" aria-label="Account Settings" className={theme["account-pill"]}>
-      <span className={theme["account-initials"]} aria-hidden="true">
-        {initials}
-      </span>
-      <span className={theme.name}>{displayName}</span>
-    </Link>
+    <div
+      ref={menuRef}
+      className={theme["account-menu"]}
+    >
+      <button
+        type="button"
+        className={theme["account-pill"]}
+        onClick={() =>
+          setMenuOpen((open) => !open)
+        }
+      >
+        <span
+          className={theme["account-initials"]}
+          aria-hidden="true"
+        >
+          {initials}
+        </span>
+
+        <span className={theme.name}>
+          {displayName}
+        </span>
+      </button>
+
+      {menuOpen && (
+        <div
+          className={theme["account-dropdown"]}
+        >
+          <Link
+            to="/settings"
+            className={
+              theme["account-dropdown-item"]
+            }
+            onClick={() =>
+              setMenuOpen(false)
+            }
+          >
+            Settings
+          </Link>
+
+          <Link
+            to="/profile"
+            className={
+              theme["account-dropdown-item"]
+            }
+            onClick={() =>
+              setMenuOpen(false)
+            }
+          >
+            Profile
+          </Link>
+        </div>
+      )}
+    </div>
   ) : (
     <Link to="/login" className={theme["account-pill"]}>
       Log In

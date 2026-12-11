@@ -66,7 +66,8 @@ export default function PrivateProfile() {
     <div className="private-profile">
       <Banner />
       <main className="profile-content">
-        {user && <InfoBanner user={user} overview rating={profileRating(data?.reviewCounts)} />}
+        {user && <><InfoBanner user={user} overview rating={profileRating(data?.reviewCounts)} />
+        <Link to={`/profile/${user.userid}`} className="public-profile-link">View Public Profile</Link></>}
         {error && <p role="alert">{error}</p>}
         {status === "guest" && <p><Link to="/login">Log in</Link> to view your profile.</p>}
         {status === "loading" && !error && <p role="status">{user ? "Loading your activity…" : "Loading your profile…"}</p>}
