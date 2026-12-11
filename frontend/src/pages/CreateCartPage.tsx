@@ -10,6 +10,9 @@ import type { StoreTag } from "../services/store";
 import { useAuth } from "../auth/AuthContext";
 import { getCurrentUser } from "../services/user";
 import { UserRoundGroup } from "lucide-react";
+import { GeoapifyGeocoderAutocomplete, GeoapifyContext } from "@geoapify/react-geocoder-autocomplete";
+// @ts-ignore
+import '../styles/geoapify.css';
 
 export function CreateCartPage() {
   const { session, status: authStatus } = useAuth();
@@ -17,6 +20,8 @@ export function CreateCartPage() {
   const [title, setTitle] = useState("");
   const [titleLoading, setTitleLoading] = useState(true);
   const titleEdited = useRef(false);
+  const [locResultsLoading, setLocResultsLoading] = useState(false);
+  const [selectedLoc, setSelectedLoc] = useState<{ name: string, lat: number, lon: number } | null>(null);
 
   useEffect(() => {
     if (authStatus === "loading") return;
@@ -42,13 +47,8 @@ export function CreateCartPage() {
     return () => controller.abort();
   }, [accessToken, authStatus]);
 
-  const d = new Date();
-  /** Simply accepts a number, turns it into a string, and pads the start with 0s */
-  // getFullYear because getYear is deprecated
-  // getMonth+1 because getMonth is 0-based
-  // getDate because getDay gets you the DAY OF THE WEEK
-
-  //const navigate = useNavigate();
+  // @ts-ignore
+  const apiKey = import.meta.env.VITE_GEOAPIFY_KEY;
 
   const [priceValues, setPriceValues] = useState({
     targetMin: "",
@@ -78,7 +78,6 @@ export function CreateCartPage() {
         return;
       }
       const storeid = Number(formData.get("store"));
-      const location = String(formData.get("location-input") ?? "").trim();
       const deadline = new Date(
         String(formData.get("deadline-input") ?? "")
       );
@@ -90,7 +89,7 @@ export function CreateCartPage() {
         setSubmitError("Please select a store.");
         return;
       }
-      if (!location || location.length > 255) {
+      if (!selectedLoc || selectedLoc.name.length > 255) {
         setSubmitError("Enter a pickup location between 1 and 255 characters.");
         return;
       }
@@ -121,12 +120,14 @@ export function CreateCartPage() {
         const cart = await createCart({
           title,
           storeid,
-          location,
+          location: selectedLoc.name,
           deadline: deadline.toISOString(),
           minimumamount,
           owneramount: startingAmount,
           max_participant_count: maxParticipantCount,
           notes: notes || null,
+          pickup_latitude: Number(selectedLoc.lat.toFixed(6)),
+          pickup_longitude: Number(selectedLoc.lon.toFixed(6))
         });
         setSubmitSuccess(`"${cart.title || title}" was created successfully.`);
       } catch (error) {
@@ -230,21 +231,24 @@ export function CreateCartPage() {
                 <label htmlFor="location-input" className="form-text">
                   4. Pickup Location (Common Spot)
                 </label>
-                <input
-                  type="text" id="location-input" name="location-input"
-                  maxLength={255} list="prev-locations"
-                  placeholder="Type or select..." required
-                  className={theme["info-text"]}
-                />
-
-                <datalist id="prev-locations">
-                  <option value="Maritown butterbeer"></option>
-                  <option value="Instant fun bust"></option>
-                  <option value="Marry's butter green"></option>
-                  <option value="Monsoon friend"></option>
-                  <option value="Mastodon"></option>
-                  <option value="Manstand"></option>
-                </datalist>
+                <div>
+                  <GeoapifyContext apiKey={apiKey}>
+                    <GeoapifyGeocoderAutocomplete 
+                      placeholder='Search for an address...'
+                      lang='en' limit={10}
+                      skipSelectionOnArrowKey={true}
+                      onRequestStart={() => setLocResultsLoading(true)}
+                      onRequestEnd={() => setLocResultsLoading(false)}
+                      placeSelect={
+                        (place) =>
+                          setSelectedLoc({ name: place.properties.formatted, lat: place.properties.lat, lon: place.properties.lon })
+                      }
+                      onUserInput={() => setSelectedLoc(null)}
+                    >
+                    </GeoapifyGeocoderAutocomplete>
+                  </GeoapifyContext>
+                  { locResultsLoading && <div>Loading...</div> }
+                </div>
                 <div id="safety-container">
                   <span className="safety-icon" aria-hidden="true" />
                   <div className={theme["small-text"]}>Safety consideration: choose a public location to keep private addresses private.</div>
