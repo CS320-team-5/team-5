@@ -23,6 +23,18 @@
 .profile-content small { font-size: 11px; }
 .profile-identity { display: flex; align-items: center; gap: 16px; }
 .profile-identity h1 { margin: 0 0 5px; font-size: 27px; line-height: 1.15; overflow-wrap: anywhere; }
+.profile-name { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.profile-verified-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #008976;
+  color: #fff;
+  transform: translateY(2px);
+}
 .profile-avatar {
   display: grid;
   place-items: center;
