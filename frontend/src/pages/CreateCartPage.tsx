@@ -17,6 +17,9 @@ export function CreateCartPage() {
   const [title, setTitle] = useState("");
   const [titleLoading, setTitleLoading] = useState(true);
   const titleEdited = useRef(false);
+  const [locationQuery, setLocationQuery] = useState<string>("");
+  const [locResults, setLocResults] = useState<Array<{ name: string, lon: number, lat: number }>>([]);
+  const [locResultsLoading, setLocResultsLoading] = useState(false);
 
   useEffect(() => {
     if (authStatus === "loading") return;
@@ -42,13 +45,38 @@ export function CreateCartPage() {
     return () => controller.abort();
   }, [accessToken, authStatus]);
 
-  const d = new Date();
-  /** Simply accepts a number, turns it into a string, and pads the start with 0s */
-  // getFullYear because getYear is deprecated
-  // getMonth+1 because getMonth is 0-based
-  // getDate because getDay gets you the DAY OF THE WEEK
+  // retrieving geolocation data stuff
+  useEffect(() => {
+    if (locationQuery.length < 4) return;
+    const controller = new AbortController();
+    setLocResultsLoading(true);
+    
+    // make a 300 ms timer
+    const timerId = setTimeout(async () => {
+      // @ts-ignore
+      const apiKey = import.meta.env.VITE_GEOAPIFY_KEY;
+      const url = 
+        `https://api.geoapify.com/v1/geocode/autocomplete?text=${locationQuery}&lang=en&format=json&apiKey=${apiKey}&limit=5`;
+      fetch(url, { signal: controller.signal })
+        .then(res => res.ok ? res.json() : new Error(res.statusText))
+        .then((res: any) => {
+          // format of response: results array, each containing:
+          // formatted, which is what we want to show user
+          // lat and lon, for storing in DB
+          setLocResults(
+            res.results.map(
+              (each: any) => ({ name: each.formatted, lon: each.lon, lat: each.lat })
+            )
+          );
+        })
+        .finally(() => setLocResultsLoading(false));
+    }, 300);
 
-  //const navigate = useNavigate();
+    return () => { 
+      clearTimeout(timerId);
+      controller.abort();
+    };
+  }, [locationQuery]);
 
   const [priceValues, setPriceValues] = useState({
     targetMin: "",
@@ -235,15 +263,15 @@ export function CreateCartPage() {
                   maxLength={255} list="prev-locations"
                   placeholder="Type or select..." required
                   className={theme["info-text"]}
+                  onChange={(e) => setLocationQuery(e.target.value)}
                 />
 
                 <datalist id="prev-locations">
-                  <option value="Maritown butterbeer"></option>
-                  <option value="Instant fun bust"></option>
-                  <option value="Marry's butter green"></option>
-                  <option value="Monsoon friend"></option>
-                  <option value="Mastodon"></option>
-                  <option value="Manstand"></option>
+                  {
+                    locResultsLoading ? <option>Loading...</option> :
+                    locResults.length === 0 ? <option>No results.</option> :
+                    locResults.map(loc => <option>{loc.name}</option>)
+                  }
                 </datalist>
                 <div id="safety-container">
                   <span className="safety-icon" aria-hidden="true" />
