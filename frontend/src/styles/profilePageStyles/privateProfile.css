@@ -5,6 +5,11 @@
   background: var(--profile-bg);
   min-height: 100vh;
   padding: 12px clamp(16px, 3.4vw, 48px) 24px;
+
+  --title-font: "Outfit", system-ui, sans-serif;
+  --general-font: "Plus Jakarta Sans", sans-serif;
+
+  font-family: var(--general-font);
 }
 .private-profile #banner, .profile-content, .private-profile .profile-footer {
   max-width: 1350px;
@@ -17,12 +22,12 @@
 .private-profile .banner-button:hover { color: white; }
 .private-profile .account-initials { width: 27px; height: 27px; background: #9cebd3; }
 .profile-content { display: grid; gap: 24px; padding-top: 31px; }
-.profile-content h2 { font-size: 16px; margin: 0; }
-.profile-content h3 { font-size: 14px; margin: 0; }
+.profile-content h2 { font-size: 16px; margin: 0; font-family: var(--title-font);}
+.profile-content h3 { font-size: 14px; margin: 0; font-family: var(--title-font);}
 .profile-content small, .profile-muted { color: #526480; }
 .profile-content small { font-size: 11px; }
 .profile-identity { display: flex; align-items: center; gap: 16px; }
-.profile-identity h1 { margin: 0 0 5px; font-size: 27px; line-height: 1.15; overflow-wrap: anywhere; }
+.profile-identity h1 { margin: 0 0 5px; font-size: 27px; line-height: 1.15; overflow-wrap: anywhere; font-family: var(--title-font);}
 .profile-avatar {
   display: grid;
   place-items: center;
@@ -128,3 +133,12 @@
 .profile-review-bars { gap: 6px; }
 .profile-review-bars li { grid-template-columns: 23px minmax(0, 1fr) 21px; }
 .profile-review-bars .profile-bar { height: 5px; }
+
+.public-profile-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.public-profile-link:hover {
+  text-decoration: underline;
+}

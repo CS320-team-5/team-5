@@ -311,3 +311,11 @@
 .dashboard-page .cart-search-controls > button {
   justify-self: start;
 }
+
+.form-group input,
+.form-group select,
+.save-button,
+.text-button,
+.delete-button {
+  font-family: var(--general-font);
+}
