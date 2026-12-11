@@ -22,7 +22,8 @@ export function CreateCartPage() {
   const titleEdited = useRef(false);
   // const [locationQuery, setLocationQuery] = useState<string>("");
   // const [locResults, setLocResults] = useState<Array<{ name: string, lon: number, lat: number }>>([]);
-  // const [locResultsLoading, setLocResultsLoading] = useState(false);
+  const [locResultsLoading, setLocResultsLoading] = useState(false);
+  const [selectedLoc, setSelectedLoc] = useState<{ name: string, lat: number, lon: number } | null>(null);
 
   useEffect(() => {
     if (authStatus === "loading") return;
@@ -112,7 +113,6 @@ export function CreateCartPage() {
         return;
       }
       const storeid = Number(formData.get("store"));
-      const location = String(formData.get("location-input") ?? "").trim();
       const deadline = new Date(
         String(formData.get("deadline-input") ?? "")
       );
@@ -124,7 +124,7 @@ export function CreateCartPage() {
         setSubmitError("Please select a store.");
         return;
       }
-      if (!location || location.length > 255) {
+      if (!selectedLoc || selectedLoc.name.length > 255) {
         setSubmitError("Enter a pickup location between 1 and 255 characters.");
         return;
       }
@@ -155,12 +155,14 @@ export function CreateCartPage() {
         const cart = await createCart({
           title,
           storeid,
-          location,
+          location: selectedLoc.name,
           deadline: deadline.toISOString(),
           minimumamount,
           owneramount: startingAmount,
           max_participant_count: maxParticipantCount,
           notes: notes || null,
+          pickup_latitude: Number(selectedLoc.lat.toFixed(6)),
+          pickup_longitude: Number(selectedLoc.lon.toFixed(6))
         });
         setSubmitSuccess(`"${cart.title || title}" was created successfully.`);
       } catch (error) {
@@ -264,12 +266,24 @@ export function CreateCartPage() {
                 <label htmlFor="location-input" className="form-text">
                   4. Pickup Location (Common Spot)
                 </label>
-                <GeoapifyContext apiKey={apiKey}>
-                  <GeoapifyGeocoderAutocomplete placeholder='Type or select...'
-                  lang='en' limit={10}
-                  >
-                  </GeoapifyGeocoderAutocomplete>
-                </GeoapifyContext>
+                <div>
+                  <GeoapifyContext apiKey={apiKey}>
+                    <GeoapifyGeocoderAutocomplete 
+                      placeholder='Type or select...'
+                      lang='en' limit={10}
+                      skipSelectionOnArrowKey={true}
+                      onRequestStart={() => setLocResultsLoading(true)}
+                      onRequestEnd={() => setLocResultsLoading(false)}
+                      placeSelect={
+                        (place) =>
+                          setSelectedLoc({ name: place.properties.formatted, lat: place.properties.lat, lon: place.properties.lon })
+                      }
+                      onUserInput={() => setSelectedLoc(null)}
+                    >
+                    </GeoapifyGeocoderAutocomplete>
+                  </GeoapifyContext>
+                  { locResultsLoading && <div>Loading...</div> }
+                </div>
                 {/* <input
                   type="text" id="location-input" name="location-input"
                   maxLength={255} list="prev-locations"
