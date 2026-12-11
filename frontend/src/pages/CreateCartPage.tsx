@@ -10,6 +10,9 @@ import type { StoreTag } from "../services/store";
 import { useAuth } from "../auth/AuthContext";
 import { getCurrentUser } from "../services/user";
 import { UserRoundGroup } from "lucide-react";
+import { GeoapifyGeocoderAutocomplete, GeoapifyContext } from "@geoapify/react-geocoder-autocomplete";
+// @ts-ignore
+import '../styles/geoapify.css';
 
 export function CreateCartPage() {
   const { session, status: authStatus } = useAuth();
@@ -17,9 +20,9 @@ export function CreateCartPage() {
   const [title, setTitle] = useState("");
   const [titleLoading, setTitleLoading] = useState(true);
   const titleEdited = useRef(false);
-  const [locationQuery, setLocationQuery] = useState<string>("");
-  const [locResults, setLocResults] = useState<Array<{ name: string, lon: number, lat: number }>>([]);
-  const [locResultsLoading, setLocResultsLoading] = useState(false);
+  // const [locationQuery, setLocationQuery] = useState<string>("");
+  // const [locResults, setLocResults] = useState<Array<{ name: string, lon: number, lat: number }>>([]);
+  // const [locResultsLoading, setLocResultsLoading] = useState(false);
 
   useEffect(() => {
     if (authStatus === "loading") return;
@@ -46,37 +49,40 @@ export function CreateCartPage() {
   }, [accessToken, authStatus]);
 
   // retrieving geolocation data stuff
-  useEffect(() => {
-    if (locationQuery.length < 4) return;
-    const controller = new AbortController();
-    setLocResultsLoading(true);
+  // useEffect(() => {
+  //   if (locationQuery.length < 4) return;
+  //   const controller = new AbortController();
+  //   setLocResultsLoading(true);
     
-    // make a 300 ms timer
-    const timerId = setTimeout(async () => {
-      // @ts-ignore
-      const apiKey = import.meta.env.VITE_GEOAPIFY_KEY;
-      const url = 
-        `https://api.geoapify.com/v1/geocode/autocomplete?text=${locationQuery}&lang=en&format=json&apiKey=${apiKey}&limit=5`;
-      fetch(url, { signal: controller.signal })
-        .then(res => res.ok ? res.json() : new Error(res.statusText))
-        .then((res: any) => {
-          // format of response: results array, each containing:
-          // formatted, which is what we want to show user
-          // lat and lon, for storing in DB
-          setLocResults(
-            res.results.map(
-              (each: any) => ({ name: each.formatted, lon: each.lon, lat: each.lat })
-            )
-          );
-        })
-        .finally(() => setLocResultsLoading(false));
-    }, 300);
+  //   // make a 300 ms timer
+  //   const timerId = setTimeout(async () => {
+  //     // @ts-ignore
+  //     const apiKey = import.meta.env.VITE_GEOAPIFY_KEY;
+  //     const url = 
+  //       `https://api.geoapify.com/v1/geocode/autocomplete?text=${locationQuery}&lang=en&format=json&apiKey=${apiKey}&limit=5`;
+  //     fetch(url, { signal: controller.signal })
+  //       .then(res => res.ok ? res.json() : new Error(res.statusText))
+  //       .then((res: any) => {
+  //         // format of response: results array, each containing:
+  //         // formatted, which is what we want to show user
+  //         // lat and lon, for storing in DB
+  //         setLocResults(
+  //           res.results.map(
+  //             (each: any) => ({ name: each.formatted, lon: each.lon, lat: each.lat })
+  //           )
+  //         );
+  //       })
+  //       .finally(() => setLocResultsLoading(false));
+  //   }, 300);
 
-    return () => { 
-      clearTimeout(timerId);
-      controller.abort();
-    };
-  }, [locationQuery]);
+  //   return () => { 
+  //     clearTimeout(timerId);
+  //     controller.abort();
+  //   };
+  // }, [locationQuery]);
+
+  // @ts-ignore
+  const apiKey = import.meta.env.VITE_GEOAPIFY_KEY;
 
   const [priceValues, setPriceValues] = useState({
     targetMin: "",
@@ -258,21 +264,27 @@ export function CreateCartPage() {
                 <label htmlFor="location-input" className="form-text">
                   4. Pickup Location (Common Spot)
                 </label>
-                <input
+                <GeoapifyContext apiKey={apiKey}>
+                  <GeoapifyGeocoderAutocomplete placeholder='Type or select...'
+                  lang='en' limit={10}
+                  >
+                  </GeoapifyGeocoderAutocomplete>
+                </GeoapifyContext>
+                {/* <input
                   type="text" id="location-input" name="location-input"
                   maxLength={255} list="prev-locations"
                   placeholder="Type or select..." required
                   className={theme["info-text"]}
                   onChange={(e) => setLocationQuery(e.target.value)}
-                />
+                /> */}
 
-                <datalist id="prev-locations">
+                {/* <datalist id="prev-locations">
                   {
                     locResultsLoading ? <option>Loading...</option> :
                     locResults.length === 0 ? <option>No results.</option> :
                     locResults.map(loc => <option>{loc.name}</option>)
                   }
-                </datalist>
+                </datalist> */}
                 <div id="safety-container">
                   <span className="safety-icon" aria-hidden="true" />
                   <div className={theme["small-text"]}>Safety consideration: choose a public location to keep private addresses private.</div>
