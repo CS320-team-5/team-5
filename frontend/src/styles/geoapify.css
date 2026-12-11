@@ -10,10 +10,10 @@
 .geoapify-autocomplete-input {
     outline: none;
     height: 44px;
-    padding: 0 31px 0 10px;
+    padding: 0px 8px;
     width: 100%;
 
-    border-radius: 12px;
+    border-radius: 8px;
     box-shadow: 0 1px 1px -1px var(--field-shadow-color), inset 0 0 0 1px var(--field-outline-color);
     border: none;
 
@@ -28,7 +28,7 @@
     right: 0;
 
     background-color: #fff;
-    border-radius: 12px;
+    border-radius: 8px;
     border: none;
     overflow-y: auto;
     overflow-x: hidden;

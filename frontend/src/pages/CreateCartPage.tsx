@@ -234,7 +234,7 @@ export function CreateCartPage() {
                 <div>
                   <GeoapifyContext apiKey={apiKey}>
                     <GeoapifyGeocoderAutocomplete 
-                      placeholder='Type or select...'
+                      placeholder='Search for an address...'
                       lang='en' limit={10}
                       skipSelectionOnArrowKey={true}
                       onRequestStart={() => setLocResultsLoading(true)}
