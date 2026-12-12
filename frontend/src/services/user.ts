@@ -63,7 +63,7 @@ export async function getAccountApi() {
   async function accountRequest<T>(path: string, options: RequestInit = {}) {
     const currentSession = await getSession();
     if (!currentSession || currentSession.user.id !== user.id) {
-      throw new Error("Your session changed. Reopen Account & Settings.");
+      throw new Error("Your session changed. Reopen Settings.");
     }
     const headers = new Headers(options.headers);
     headers.set("Authorization", `Bearer ${currentSession.access_token}`);

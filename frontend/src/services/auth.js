@@ -28,6 +28,9 @@ export function authErrorMessage(error, action) {
   if (action === 'email') {
     return 'Could not request the email change. Check the address and try again.'
   }
+  if (action === 'password') {
+    return 'Could not update your password. Check your current password and try again.'
+  }
   return action === 'login'
     ? 'Could not sign in. Check your details and try again.'
     : 'Could not create the account. Check your details and try again.'
@@ -91,8 +94,11 @@ export async function requestPasswordReset(email, redirectTo) {
   if (error) throw error
 }
 
-export async function updatePassword(password) {
-  const { data, error } = await supabase.auth.updateUser({ password })
+export async function updatePassword(password, currentPassword) {
+  const { data, error } = await supabase.auth.updateUser({
+    password,
+    ...(currentPassword ? { current_password: currentPassword } : {}),
+  })
   if (error) throw error
   return data
 }

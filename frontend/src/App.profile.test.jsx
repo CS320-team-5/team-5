@@ -148,18 +148,9 @@ test("settings loads and updates only the signed-in account", async () => {
     user: { id: "account-id", email: "sam@example.test", created_at: "2025-01-01" },
   });
   const profile = { userid: 7, name: "Sam", location: null };
-  const settings = {
-    courier_arrival_sms: false,
-    nearby_cart_alerts: false,
-    member_direct_chat_alerts: false,
-  };
   const api = vi.fn(async (path, options) => {
     if (path === "/api/user/me") return Response.json({
       ...profile,
-      ...(options.method === "PATCH" ? JSON.parse(options.body) : {}),
-    });
-    if (path === "/api/user/me/settings") return Response.json({
-      ...settings,
       ...(options.method === "PATCH" ? JSON.parse(options.body) : {}),
     });
     return Response.json([]);
@@ -169,22 +160,20 @@ test("settings loads and updates only the signed-in account", async () => {
 
   openPage("/settings");
 
-  const name = await screen.findByLabelText("Full Name");
+  const name = await screen.findByLabelText("Full name");
   expect(name.value).toBe("Sam");
-  expect(screen.getByLabelText("Sign-in Email").value).toBe("sam@example.test");
-  expect(screen.getByRole("link", { name: "View public profile" }).getAttribute("href")).toBe("/profile/7");
+  expect(screen.getByLabelText("Email address").value).toBe("sam@example.test");
+  expect(document.querySelector(".settings-page .profile-avatar")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Cart Alerts" })).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
   await user.clear(name);
   await user.type(name, "Sam Lee");
-  await user.click(await screen.findByRole("checkbox", { name: "Direct messages" }));
-  await user.click(screen.getByRole("button", { name: "Save Profile" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByText("Profile changes saved.")).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "Save Alert Preferences" }));
-  expect(await screen.findByText("Alert preferences saved.")).toBeTruthy();
   const writes = api.mock.calls.filter(([, options]) => options.method === "PATCH");
   expect(writes.map(([path, options]) => [path, JSON.parse(options.body)])).toEqual([
     ["/api/user/me", { name: "Sam Lee", location: null }],
-    ["/api/user/me/settings", { member_direct_chat_alerts: true }],
   ]);
   expect(writes.every(([, options]) => new Headers(options.headers).get("Authorization") === "Bearer test-token")).toBe(true);
 });
