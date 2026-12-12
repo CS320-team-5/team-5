@@ -1,7 +1,14 @@
+:root {
+
+  --title-font: "Outfit", system-ui, sans-serif;
+  --general-font: "Plus Jakarta Sans", sans-serif;
+}
+
 .settings-page {
   padding: 32px;
   background: var(--page-bg-color);
   min-height: 100vh;
+  font-family: var(--general-font);
 }
 
 .settings-header {
@@ -14,11 +21,17 @@
 .settings-header h1 {
   margin: 8px 0;
   font-size: 2.4rem;
+  font-family: var(--fon);
 }
 
 .settings-layout h2 {
   margin: 8px 0;
   font-size: 1.5rem;
+}
+
+.settings-header h1,
+.settings-layout h2 {
+  font-family: var(--title-font);
 }
 
 .settings-subtitle {

@@ -72,9 +72,12 @@ test.each(['/', '/settings', '/messages'])('signed-in logo on %s opens the dashb
 
   await userEvent.click(screen.getByRole('link', { name: /co-?cart home/i }))
   expect(window.location.pathname).toBe('/dashboard')
-  const accountLink = await screen.findByRole('link', { name: 'Account Settings' })
-  expect(accountLink.getAttribute('href')).toBe('/settings')
-  expect(accountLink.textContent).toContain('Test User')
+  await userEvent.click(screen.getByRole('button', { name: 'Test User' }));
+
+  const settingsButton = await screen.findByRole('link', { name: 'Settings' });
+
+  expect(settingsButton.getAttribute('href')).toBe('/settings')
+  expect(settingsButton.textContent).toContain('Settings')
   expect(supabase.auth.signOut).not.toHaveBeenCalled()
 })
 

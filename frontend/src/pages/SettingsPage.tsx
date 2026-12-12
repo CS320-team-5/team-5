@@ -180,7 +180,6 @@ export default function SettingsPage() {
     <div className="settings-page">
       <div className="settings-header">
         <div>
-          <p className="verified-label">ACCOUNT PROFILE</p>
           <h1>Account & Settings</h1>
           <p className="settings-subtitle">
             Manage your neighborhood identity, settlement handles, and cart
@@ -199,10 +198,6 @@ export default function SettingsPage() {
           <section className="settings-card">
             <div className="card-header">
               <h2>Personal Information</h2>
-              <div className="profile-settings-links">
-                <Link to="/profile">Your profile</Link>
-                <Link to={`/profile/${user.userid}`}>View public profile</Link>
-              </div>
             </div>
 
             <div className="profile-section">

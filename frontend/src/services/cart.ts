@@ -10,8 +10,8 @@ export type CreateCartInput = {
   owneramount: string;
   max_participant_count: number;
   notes: string | null;
-  pickup_latitude?: string | null;
-  pickup_longitude?: string | null;
+  pickup_latitude?: number | null;
+  pickup_longitude?: number | null;
 };
 
 export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
@@ -19,8 +19,8 @@ export type CreatedCart = Omit<CreateCartInput, "owneramount"> & {
   owneruserid: number;
   status: "Active" | "Closed" | "Completed" | "Canceled";
   currentamount: string;
-  pickup_latitude?: string | null;
-  pickup_longitude?: string | null;
+  pickup_latitude?: number | null;
+  pickup_longitude?: number | null;
 };
 
 export async function createCart(
