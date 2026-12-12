@@ -15,7 +15,6 @@ function formatTimeDiff(minutes: number): string {
   if (remaining >= 40320) {
     return Intl.DateTimeFormat("en-US", {
       dateStyle: "short",
-      timeStyle: "short",
     }).format(Date.now() + remaining * 60000);
   }
 
