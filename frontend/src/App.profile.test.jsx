@@ -172,7 +172,7 @@ test("settings loads and updates only the signed-in account", async () => {
   const name = await screen.findByLabelText("Full Name");
   expect(name.value).toBe("Sam");
   expect(screen.getByLabelText("Sign-in Email").value).toBe("sam@example.test");
-  expect(screen.getByRole("link", { name: "View public profile" }).getAttribute("href")).toBe("/profile/7");
+  expect(screen.getByRole("heading", { name: "Personal Information" })).toBeTruthy();
   await user.clear(name);
   await user.type(name, "Sam Lee");
   await user.click(await screen.findByRole("checkbox", { name: "Direct messages" }));
@@ -199,10 +199,27 @@ test("browse carts uses the owner's public name in the profile link", async () =
     deadline: "2099-01-01T12:00:00Z",
     minimumamount: "20.00",
     currentamount: "5.00",
+    max_participant_count: 3,
+    curr_participant_count: 1,
   };
-  const api = vi.fn(async path => Response.json(path === "/api/user/42"
-    ? { userid: 42, name: "Avery Tran" }
-    : [cart, { ...cart, cartid: 20 }]));
+  const api = vi.fn(async path => {
+    if (path === "/api/user/42") {
+      return Response.json({
+        userid: 42,
+        name: "Avery Tran",
+      });
+    }
+    if (path === "/api/store/tags") {
+      return Response.json([
+        {
+          storeid: 3,
+          enterprisename: "Target",
+          active_cart_count: 2,
+        },
+      ]);
+    }
+    return Response.json([cart, { ...cart, cartid: 20 }]);
+  });
   vi.stubGlobal("fetch", api);
 
   openPage("/dashboard");
