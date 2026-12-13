@@ -5,14 +5,10 @@ import "../styles/dashboard.css";
 import Banner from "../components/Banner"
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { getActiveCart } from "../services/cart";
 import { useAuth } from "../auth/AuthContext";
-import { authErrorMessage, requestEmailChange, signOut } from "../services/auth";
+import { authErrorMessage, requestEmailChange, signOut, updatePassword } from "../services/auth";
 import {
   deleteCurrentUser,
-  errorMessage,
-  getAccountApi,
-  type UserSettings,
   getCurrentUser,
   updateCurrentUser,
   type UserProfile,
@@ -36,6 +32,12 @@ export default function SettingsPage() {
   const [emailSaving, setEmailSaving] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [emailMessage, setEmailMessage] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [accountError, setAccountError] = useState("");
@@ -109,6 +111,33 @@ export default function SettingsPage() {
     }
   }
 
+  async function changePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (passwordSaving) return;
+    setPasswordError("");
+    setPasswordMessage("");
+    if (newPassword.length < 8) {
+      setPasswordError("Choose a password with at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Your new passwords do not match.");
+      return;
+    }
+    try {
+      setPasswordSaving(true);
+      await updatePassword(newPassword, currentPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMessage("Your password has been updated.");
+    } catch (error) {
+      setPasswordError(authErrorMessage(error, "password"));
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
+
   async function handleSignOut() {
     if (signingOut) return;
     setAccountError("");
@@ -144,7 +173,7 @@ export default function SettingsPage() {
       <div className="dashboard-page">
         <Banner />
         <div className="settings-page">
-          <p>Loading...</p>
+          <p className="settings-state" role="status">Loading your account…</p>
         </div>
       </div>
     );
@@ -155,7 +184,7 @@ export default function SettingsPage() {
       <div className="dashboard-page">
         <Banner />
         <div className="settings-page">
-          <p role="alert">{loadError}</p>
+          <p className="settings-state" role="alert">{loadError}</p>
           <button type="button" onClick={() => setRetryCount((count) => count + 1)}>Try again</button>
         </div>
       </div>
@@ -167,7 +196,7 @@ export default function SettingsPage() {
       <div className="dashboard-page">
         <Banner />
         <div className="settings-page">
-          <p>No user profile found.</p>
+          <p className="settings-state">No user profile found.</p>
         </div>
       </div>
     );
@@ -175,241 +204,135 @@ export default function SettingsPage() {
 
   return (
     <div className="dashboard-page">
-    <Banner />
-    
-    <div className="settings-page">
-      <div className="settings-header">
-        <div>
-          <h1>Account & Settings</h1>
-          <p className="settings-subtitle">
-            Manage your neighborhood identity, settlement handles, and cart
-            alerts.
-          </p>
-        </div>
+      <Banner />
+      <main className="settings-page">
+        <header className="settings-header">
+          <p className="settings-eyebrow">YOUR ACCOUNT</p>
+          <h1>Account settings</h1>
+          <p className="settings-subtitle">Manage your personal information and how you sign in.</p>
+        </header>
 
-        <div className="status-pill">
-          ● Cart Status: Active in 1 cart
-        </div>
-      </div>
-
-      <div className="settings-layout">
-        {/* LEFT COLUMN */}
-        <div className="settings-column">
-          <section className="settings-card">
-            <div className="card-header">
-              <h2>Personal Information</h2>
-            </div>
-
-            <div className="profile-section">
-              <div className="profile-avatar">📷</div>
-
+        <div className="settings-content">
+          <section className="settings-card" aria-labelledby="personal-heading">
+            <div className="section-heading">
               <div>
-                <h3>{name}</h3>
-                <p>Member since October 2023</p>
-
-                <div className="address-pill">
-                  {location}
-                </div>
+                <span className="section-kicker">PERSONAL DETAILS</span>
+                <h2 id="personal-heading">Personal information</h2>
+                <p>Update the name and private location on your account.</p>
               </div>
             </div>
 
             <form id="profile-form" onSubmit={saveProfile}>
               <div className="form-group">
-                <label htmlFor="profile-name">Full Name</label>
-                <input
-                  id="profile-name"
-                  type="text"
-                  maxLength={100}
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
+                <label htmlFor="profile-name">Full name</label>
+                <input id="profile-name" type="text" maxLength={100} required value={name}
+                  onChange={(e) => setName(e.target.value)} />
               </div>
-
               <div className="form-group">
-                <label htmlFor="profile-location">Private Location</label>
-                <input
-                  id="profile-location"
-                  type="text"
-                  maxLength={100}
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                />
+                <label htmlFor="profile-location">Private location</label>
+                <input id="profile-location" type="text" maxLength={100} value={location}
+                  onChange={(e) => setLocation(e.target.value)} />
                 <small>Only you can view this location.</small>
               </div>
               {profileError && <p className="auth-error" role="alert">{profileError}</p>}
-              {profileMessage && <p role="status">{profileMessage}</p>}
-            </form>
-
-            <form onSubmit={(event) => { event.preventDefault(); void changeEmail(); }}>
-              <div className="form-group">
-                <label htmlFor="sign-in-email">Sign-in Email</label>
-                <input
-                  id="sign-in-email"
-                  type="email"
-                  autoComplete="email"
-                  maxLength={255}
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <small>Your sign-in email changes only after you confirm the email sent by Supabase.</small>
-                {emailError && <p className="auth-error" role="alert">{emailError}</p>}
-                {emailMessage && <p role="status">{emailMessage}</p>}
-                <button
-                  type="submit"
-                  className="save-button"
-                  disabled={emailSaving || !email.trim() || email.trim() === currentEmail}
-                >
-                  {emailSaving ? "Requesting change…" : "Change Sign-in Email"}
-                </button>
-              </div>
+              {profileMessage && <p className="settings-success" role="status">{profileMessage}</p>}
+              <button className="save-button profile-save" type="submit" disabled={savingProfile}>
+                {savingProfile ? "Saving…" : "Save changes"}
+              </button>
             </form>
           </section>
 
-          <section className="settings-card actions-card">
-            <button
-              className="save-button"
-              type="submit"
-              form="profile-form"
-              disabled={savingProfile}
-            >
-              {savingProfile ? "Saving..." : "Save Profile"}
-            </button>
+          <section className="settings-card" aria-labelledby="email-heading">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">LOGIN & SECURITY</span>
+                <h2 id="email-heading">Sign-in email</h2>
+                <p>Use this email address to sign in to your account.</p>
+              </div>
+            </div>
+            <form className="email-form" onSubmit={(event) => { event.preventDefault(); void changeEmail(); }}>
+              <div className="form-group">
+                <label htmlFor="sign-in-email">Email address</label>
+                <input id="sign-in-email" type="email" autoComplete="email" maxLength={255} required
+                  value={email} onChange={(e) => setEmail(e.target.value)} />
+                <small>Your email changes after you confirm the message we send.</small>
+              </div>
+              {emailError && <p className="auth-error" role="alert">{emailError}</p>}
+              {emailMessage && <p className="settings-success" role="status">{emailMessage}</p>}
+              <button type="submit" className="secondary-button"
+                disabled={emailSaving || !email.trim() || email.trim() === currentEmail}>
+                {emailSaving ? "Requesting change…" : "Update email"}
+              </button>
+            </form>
 
+            <div className="settings-divider" />
+
+            <div className="section-heading password-heading">
+              <div>
+                <h2 id="password-heading">Password</h2>
+                <p>Choose a new password to keep your account secure.</p>
+              </div>
+              <Link className="password-reset-link" to="/reset-password">Forgot your current password?</Link>
+            </div>
+            <form className="password-form" onSubmit={changePassword}>
+              <div className="form-group">
+                <label htmlFor="current-password">Current password</label>
+                <input id="current-password" type="password" autoComplete="current-password" required
+                  value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+              </div>
+              <div className="form-group">
+                <label htmlFor="new-password">New password</label>
+                <input id="new-password" type="password" autoComplete="new-password" minLength={8} required
+                  value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                <small>Use at least 8 characters.</small>
+              </div>
+              <div className="form-group">
+                <label htmlFor="confirm-new-password">Confirm new password</label>
+                <input id="confirm-new-password" type="password" autoComplete="new-password" minLength={8} required
+                  value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+              </div>
+              {passwordError && <p className="auth-error" role="alert">{passwordError}</p>}
+              {passwordMessage && <p className="settings-success" role="status">{passwordMessage}</p>}
+              <button type="submit" className="secondary-button" disabled={passwordSaving}>
+                {passwordSaving ? "Updating password…" : "Update password"}
+              </button>
+            </form>
+          </section>
+
+          <section className="settings-card account-actions" aria-labelledby="account-actions-heading">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">SESSION</span>
+                <h2 id="account-actions-heading">Sign out</h2>
+                <p>Sign out of Co-Cart on this device.</p>
+              </div>
+            </div>
             {accountError && <p className="auth-error" role="alert">{accountError}</p>}
             <div className="bottom-actions">
-              <button className="text-button" type="button" onClick={handleSignOut} disabled={signingOut || deletingAccount}>
-                {signingOut ? "Signing out…" : "Sign Out"}
-              </button>
-
-              <button className="delete-button" type="button" onClick={handleDeleteAccount} disabled={deletingAccount || signingOut}>
-                {deletingAccount ? "Deleting…" : "Delete Account"}
+              <button className="text-button" type="button" onClick={handleSignOut}
+                disabled={signingOut || deletingAccount}>
+                {signingOut ? "Signing out…" : "Sign out"}
               </button>
             </div>
           </section>
 
-          
+          <section className="settings-card danger-card" aria-labelledby="danger-heading">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">DANGER ZONE</span>
+                <h2 id="danger-heading">Delete account</h2>
+                <p>Permanently remove your account and sign-in.</p>
+              </div>
+            </div>
+            <div className="bottom-actions">
+              <button className="delete-button" type="button" onClick={handleDeleteAccount}
+                disabled={deletingAccount || signingOut}>
+                {deletingAccount ? "Deleting…" : "Delete account"}
+              </button>
+            </div>
+          </section>
         </div>
-
-        {/* RIGHT COLUMN */}
-        <div className="settings-column right-column">
-          <AccountPreferences key={user.userid} userId={user.userid} />
-        </div>
-      </div>
+      </main>
     </div>
-    </div>
-  );
-}
-
-type AccountApi = NonNullable<Awaited<ReturnType<typeof getAccountApi>>>;
-
-const alertLabels = {
-  courier_arrival_sms: "Courier arrival SMS",
-  nearby_cart_alerts: "Nearby carts opened",
-  member_direct_chat_alerts: "Direct messages",
-} satisfies Record<keyof UserSettings, string>;
-
-const alertKeys = Object.keys(alertLabels) as (keyof UserSettings)[];
-
-
-function AccountPreferences({ userId }: { userId: number }) {
-  const [api, setApi] = useState<AccountApi>();
-  const [alerts, setAlerts] = useState<UserSettings>();
-  const [savedAlerts, setSavedAlerts] = useState<UserSettings>();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    async function load() {
-      try {
-        const account = await getAccountApi();
-        if (!account || signal.aborted) return;
-        setApi(account);
-        const settings = await account.settings(signal);
-        if (!signal.aborted) {
-          setAlerts(settings);
-          setSavedAlerts(settings);
-        }
-      } catch (cause) {
-        if (!signal.aborted) setError(errorMessage(cause));
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, []);
-
-  async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!api || !alerts || busy) return;
-    const changes: Partial<UserSettings> = {};
-    for (const key of alertKeys) {
-      if (alerts[key] !== savedAlerts?.[key]) changes[key] = alerts[key];
-    }
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const updated = await api.updateSettings(changes);
-      setAlerts(updated);
-      setSavedAlerts(updated);
-      setMessage("Alert preferences saved.");
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      {api && <AccountActivity api={api} userId={userId} />}
-      <form className="settings-card" onSubmit={save}>
-        <h2>Cart Alerts</h2>
-        {error && <p role="alert">{error}</p>}
-        {message && <p role="status">{message}</p>}
-        {alerts && alertKeys.map(key => (
-          <label className="toggle-row" key={key}>
-            <strong>{alertLabels[key]}</strong>
-            <input type="checkbox" checked={alerts[key]} disabled={busy} onChange={event =>
-              setAlerts({ ...alerts, [key]: event.target.checked })} />
-          </label>
-        ))}
-        {alerts && <button className="save-button" disabled={busy}>Save Alert Preferences</button>}
-      </form>
-    </>
-  );
-}
-
-function AccountActivity({ api, userId }: { api: AccountApi; userId: number }) {
-  const [counts, setCounts] = useState<{ open: number; past: number }>();
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    Promise.all([getActiveCart(signal, userId), api.history(signal)]).then(([open, past]) => {
-      if (!signal.aborted) setCounts({ open: open.length, past: past.length });
-    }).catch(error => {
-      if (!signal.aborted) setError(errorMessage(error));
-    });
-    return () => controller.abort();
-  }, [api, userId]);
-
-  return (
-    <section className="settings-card">
-      <h2>Cart Activity</h2>
-      {error && <p role="alert">{error}</p>}
-      {!counts && !error && <p role="status">Loading cart activityâ€¦</p>}
-      {counts && (
-        <>
-          <div className="stat-card"><span>Open carts hosted</span><h3>{counts.open}</h3></div>
-          <div className="stat-card"><span>Past carts hosted</span><h3>{counts.past}</h3></div>
-        </>
-      )}
-    </section>
   );
 }
