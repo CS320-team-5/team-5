@@ -26,6 +26,8 @@
 .public-profile .profile-identity { gap: 12px; }
 .public-profile .profile-avatar { width: 48px; height: 48px; font-size: 22px; }
 .public-profile .profile-identity h1 { font-size: 21px; margin-bottom: 4px; }
+.public-profile .profile-verified-badge { flex-basis: 17px; width: 17px; height: 17px; }
+.public-profile .profile-verified-badge svg { width: 11px; height: 11px; }
 .public-profile .profile-overview { font-size: 11px; }
 .public-profile .profile-overview p { font-size: 9px; }
 .public-profile .profile-content h2 { font-size: 13px; }
