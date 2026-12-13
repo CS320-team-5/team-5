@@ -93,6 +93,8 @@ export type ApiCart = {
   title?: string | null;
   max_participant_count: number;
   curr_participant_count: number;
+  pickup_latitude?: number | string | null;
+  pickup_longitude?: number | string | null;
 }
 
 export async function getActiveCart(signal?: AbortSignal, ownerId?: number): Promise<ApiCart[]> {
@@ -116,6 +118,15 @@ export function toCard(cart: ApiCart, ownerName = "Cart owner"): CartDetails {
     title: cart.title?.trim() || `Cart #${cart.cartid}`,
     store: `Store ${cart.storeid}`,
     pickupLocation: cart.location ?? "Pickup location pending",
+    deadline: cart.deadline,
+    pickupLatitude:
+      cart.pickup_latitude == null
+        ? null
+        : Number(cart.pickup_latitude),
+    pickupLongitude:
+      cart.pickup_longitude == null
+        ? null
+        : Number(cart.pickup_longitude),
     timeLeft: Math.max(
       0,
       Math.ceil((Date.parse(cart.deadline) - Date.now()) / 60_000),
