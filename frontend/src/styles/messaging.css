@@ -568,7 +568,7 @@
 }
 
 .messaging-page .leave-cart-button:focus-visible {
-  outline: 2px solid #b42318;
+  outline: 2px solid var(--error-text-color);
   outline-offset: 3px;
 }
 
@@ -578,7 +578,7 @@
 }
 
 .messaging-page .cart-management [role="alert"] {
-  color: #b42318;
+  color: var(--error-text-color);
 }
 
 .messaging-page .contribution-panel {
@@ -653,7 +653,7 @@
 }
 
 .messaging-page .cart-action-dialog::backdrop {
-  background: rgb(0 0 0 / 45%);
+  background: var(--dialog-backdrop-color);
 }
 
 .messaging-page .cart-action-dialog h2 {

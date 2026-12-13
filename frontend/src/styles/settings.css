@@ -99,7 +99,7 @@
   border: 1px solid var(--control-border-color);
   border-radius: 9px;
   outline: none;
-  background: var(--surface-color);
+  background: light-dark(white, var(--field-color));
   color: var(--body-text-color);
   font: 400 0.95rem/1.4 var(--general-font);
   transition: border-color 140ms ease, box-shadow 140ms ease;
