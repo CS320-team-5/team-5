@@ -5,6 +5,7 @@ import { joinCart } from '../../services/cart';
 import { Link } from "react-router";
 // @ts-ignore
 import theme from "../../styles/theme.module.css";
+import '../../styles/cartlist.css';
 
 function formatTimeLeft(
   minutes: number,
@@ -129,8 +130,14 @@ export function CartList({
         </div>
         <div className="status-cell">
           <div className="status-row">
-            <div>${cartDetails.curr} of ${cartDetails.threshold} target</div>
-            <div style={{color: "var(--warning-text-color)", fontWeight: 700}}>${amountNeeded} needed</div>
+            <div>${
+                Number.isInteger(cartDetails.curr) ? cartDetails.curr : cartDetails.curr.toFixed(2)
+              } of ${
+                Number.isInteger(cartDetails.threshold) ? cartDetails.threshold : cartDetails.threshold.toFixed(2)
+              } target</div>
+            <div style={{color: "var(--warning-text-color)", fontWeight: 700}}>${
+              Number.isInteger(amountNeeded) ? amountNeeded : amountNeeded.toFixed(2)
+            } needed</div>
           </div>
           <div
             className="progress-track"
