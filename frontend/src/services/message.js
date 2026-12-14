@@ -91,8 +91,3 @@ export const deleteCart = id =>
   api(`/api/cart/${id}`, {
     method: 'DELETE',
   }, 'Could not delete the cart.')
-
-export const leaveCart = id =>
-  api(`/api/cart/${id}/participants/me`, {
-    method: 'DELETE',
-  }, 'Could not leave the cart.')

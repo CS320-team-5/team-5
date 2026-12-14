@@ -2,18 +2,15 @@ import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { MapPin, Pencil, Send } from 'lucide-react'
 import {
-  confirmCartPayment, getCartMembers, getMyMessageCarts,
-  getMyProfile, getPublicUser, sendCartMessage, updateMyContribution,
-  updateCartMessage, deleteCartMessage, getCartMessagePage, leaveCart,
-  updateCartFields, transferCartOwner, kickCartParticipant,
-  updateCartMessage, deleteCartMessage, getCartMessagePage, leaveCart, cancelCart,
-} from '../services/message'
+  confirmCartPayment, getCartMembers, getMyMessageCarts, getMyProfile, getPublicUser,
+  sendCartMessage, updateMyContribution, updateCartMessage, deleteCartMessage,
+  getCartMessagePage, leaveCart, updateCartFields, transferCartOwner,
+  kickCartParticipant,} from '../services/message'
 import { createStoreTag, getStoreTags } from '../services/store'
 import {compareMessages, messageCursor, readMessageWindow,} from '../services/messageWindow'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
 import Banner from '../components/Banner'
-import CartActionDialog from '../components/CartActionDialog'
 
 const initialsFor = (name) => (name || '?').split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase()
 const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -29,14 +26,16 @@ const canMessage = (cart) => ['Active', 'Closed'].includes(cart?.status)
 const noMembers = []
 const getCartTitle = cart => cart.title?.trim() || `Cart #${cart.cartid}`
 const getCartStatus = cart => cart.status === 'Active' && !isOpen(cart) ? 'Expired' : cart.status
-const getCartRank = cart => {
-  if (isOpen(cart)) return 0
-  if (['Active', 'Closed'].includes(cart.status)) return 1
-  if (cart.status === 'Completed') return 2
-  if (cart.status === 'Canceled') return 3
-  return 4
-}
+function toLocalDateTime(timestamp) {
+  const date = new Date(timestamp)
+  if (!Number.isFinite(date.getTime())) return ''
 
+  const local = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60_000,
+  )
+
+  return local.toISOString().slice(0, 16)
+}
 function MessagingPage() {
   const { cartId: routeId } = useParams()
   const { search } = useLocation()
@@ -97,11 +96,6 @@ function MessagingPage() {
   const canSend = canMessage(cart)
   const percentage = cart?.minimumamount ? Math.round(Number(cart.currentamount) / Number(cart.minimumamount) * 100) : 0
   const [contribution, setContribution] = useState('')
-  const [editingContributionCartId, setEditingContributionCartId] = useState(null)
-  const editingContribution = editingContributionCartId === selectedId
-  useEffect(() => {
-    setEditingContributionCartId(null)
-  }, [selectedId])
   const [savingContributions, setSavingContributions] = useState([])
   const [contributionResults, setContributionResults] = useState({})
   const [editingCartField, setEditingCartField] = useState(null)
@@ -128,16 +122,6 @@ function MessagingPage() {
       member.userid === profile?.userid &&
       member.status === 'Active'
   )
-  const [cartAction, setCartAction] = useState(null)
-  const [cartConfirmation, setCartConfirmation] = useState(null)
-  useEffect(() => {setCartConfirmation(null)}, [selectedId])
-  const cartActionLock = useRef(false)
-  const selectedCartRef = useRef(selectedId)
-  selectedCartRef.current = selectedId
-  const isOwner = Boolean(
-    cart && profile && cart.owneruserid === profile.userid
-  )
-  const cartActionBusy = cartAction?.pending === true
   useEffect(() => {
     setContribution(myParticipant ? String(myParticipant.amountcontributed) : '')
   }, [selectedId, myParticipant?.amountcontributed])
@@ -169,7 +153,7 @@ function MessagingPage() {
     let active = true
     let reading = false
     const refreshCarts = async () => {
-      if (reading || cartActionLock.current) return
+      if (reading) return
       reading = true
       const requestId = ++cartRequestId.current
       try {
@@ -301,7 +285,7 @@ function MessagingPage() {
   }, [messages, selectedId])
   async function saveContribution(event) {
     event.preventDefault()
-    if (!myParticipant || !isOpen(cart) || savingContribution || cartActionLock.current) return
+    if (!myParticipant || !isOpen(cart) || savingContribution || leavingCart) return
     const amount = contribution.trim()
     if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
       setContributionResults(previous => ({
@@ -318,7 +302,6 @@ function MessagingPage() {
         targetCartId,
         Number(amount).toFixed(2)
       )
-      setEditingContributionCartId(previous => previous === targetCartId ? null : previous)
       participantMutationVersion.current[targetCartId] =
         (participantMutationVersion.current[targetCartId] ?? 0) + 1
       setRoster(previous => previous?.cartId === targetCartId
@@ -455,11 +438,28 @@ function MessagingPage() {
           ])
         }
         updated = await updateCartFields(targetCartId, { storeid })
-      } else {
-        updated = await updateCartFields(targetCartId, field === 'title'
-          ? { title: cartFieldDraft }
-          : { minimumamount: cartFieldDraft })
-      }
+        } else {
+          let changes
+          if (field === 'title') {
+            changes = { title: cartFieldDraft }
+          } else if (field === 'minimum') {
+            changes = { minimumamount: cartFieldDraft }
+          } else if (field === 'notes') {
+            changes = { notes: cartFieldDraft.trim() || null }
+          } else if (field === 'deadline') {
+            const deadline = new Date(cartFieldDraft)
+            if (
+              !Number.isFinite(deadline.getTime()) ||
+              deadline.getTime() <= Date.now()
+            ) {
+              throw new Error('Choose a deadline in the future.')
+            }
+            changes = { deadline: deadline.toISOString() }
+          } else {
+            throw new Error('Choose a field to edit.')
+          }
+          updated = await updateCartFields(targetCartId, changes)
+        }
       setCarts(previous => previous.map(item =>
         item.cartid === targetCartId ? updated : item
       ))
@@ -718,122 +718,6 @@ function MessagingPage() {
   const deadlineLabel = cart?.deadline && Number.isFinite(Date.parse(cart.deadline))
     ? formatDeadline(cart.deadline)
     : 'Not specified'
-
-  async function handleLeaveCart(confirmedCartId = null) {
-    if (
-      !cart ||
-      !myParticipant ||
-      isOwner ||
-      !isOpen(cart) ||
-      cartActionLock.current
-    ) return
-    if (confirmedCartId !== cart.cartid) {
-      setCartAction(null)
-      setCartConfirmation({
-        cartId: cart.cartid,
-        kind: 'leave',
-        title: getCartTitle(cart),
-      })
-      return
-    }
-    const targetCartId = cart.cartid
-    cartActionLock.current = true
-    cartRequestId.current += 1
-    participantMutationVersion.current[targetCartId] =
-      (participantMutationVersion.current[targetCartId] ?? 0) + 1
-    setCartAction({
-      cartId: targetCartId,
-      pending: true,
-      error: '',
-    })
-    try {
-      await leaveCart(targetCartId)
-      setCartConfirmation(previous =>
-        previous?.cartId === targetCartId ? null : previous
-      )
-      // Older refreshes must not restore the cart after leaving.
-      cartRequestId.current += 1
-      participantMutationVersion.current[targetCartId] =
-        (participantMutationVersion.current[targetCartId] ?? 0) + 1
-      setCarts(previous =>
-        previous.filter(item => item.cartid !== targetCartId)
-      )
-      if (selectedCartRef.current === targetCartId) {
-        navigate('/messages', { replace: true })
-      }
-    } catch (reason) {
-      setCartAction({
-        cartId: targetCartId,
-        pending: false,
-        error: reason.message || 'Could not leave the cart.',
-      })
-    } finally {
-      cartActionLock.current = false
-      setCartAction(previous =>
-        previous?.cartId === targetCartId
-          ? { ...previous, pending: false }
-          : previous
-      )
-    }
-  }
-  async function handleCancelCart(confirmedCartId = null) {
-    if (!cart ||!isOwner || !['Active', 'Closed'].includes(cart.status) || savingContribution || cartActionLock.current) return
-    if (confirmedCartId !== cart.cartid) {
-      setCartAction(null)
-      setCartConfirmation({
-        cartId: cart.cartid,
-        kind: 'cancel',
-        title: getCartTitle(cart),
-      })
-      return
-    }
-    const targetCartId = cart.cartid
-    cartActionLock.current = true
-    cartRequestId.current += 1
-    setCartAction({
-      cartId: targetCartId,
-      pending: true,
-      error: '',
-    })
-    try {
-      const updated = await cancelCart(targetCartId)
-      setCartConfirmation(previous =>
-        previous?.cartId === targetCartId ? null : previous
-      )
-      cartRequestId.current += 1
-      setCarts(previous =>
-        previous.map(item =>
-          item.cartid === targetCartId ? updated : item
-        )
-      )
-    } catch (reason) {
-      setCartAction({
-        cartId: targetCartId,
-        pending: false,
-        error: reason.message || 'Could not cancel the cart.',
-      })
-    } finally {
-      cartActionLock.current = false
-      setCartAction(previous =>
-        previous?.cartId === targetCartId
-          ? { ...previous, pending: false }
-          : previous
-      )
-    }
-  }
-  const rankedCarts = [...carts].sort((a, b) => {
-    const rankDifference = getCartRank(a) - getCartRank(b)
-    if (rankDifference) return rankDifference
-
-    const aDeadline = Date.parse(a.deadline) || 0
-    const bDeadline = Date.parse(b.deadline) || 0
-
-    const deadlineDifference = getCartRank(a) === 0
-      ? aDeadline - bDeadline
-      : bDeadline - aDeadline
-
-    return deadlineDifference || a.cartid - b.cartid
-  })
   return (
     <div className="dashboard-page messaging-page">
       <Banner />
@@ -843,15 +727,25 @@ function MessagingPage() {
           <p>View the carts you own or have joined, and keep each conversation in one place.</p>
         </div>
         <div className="messaging-layout">
-          <aside className="cart-cell conversation-list" aria-labelledby="chats-title">
+          <aside
+            className="cart-cell conversation-list"
+            aria-labelledby="chats-title"
+          >
             <div className="details-row cart-list-heading">
               <h2 id="chats-title">Your carts</h2>
               <span className="badge">{carts.length} carts</span>
             </div>
             {loadingCarts && <p role="status">Loading carts…</p>}
             {error && <p role="alert">{error}</p>}
-            {!loadingCarts && !error && carts.length === 0 && <p>You haven’t joined or created any carts yet.</p>}
-            {[['Owned', ownedCarts], ['Joined', joinedCarts]].map(([label, group]) => group.length > 0 && (
+
+            {!loadingCarts && !error && carts.length === 0 && (
+              <p>You haven’t joined or created any carts yet.</p>
+            )}
+
+            {[
+              ['Owned', ownedCarts],
+              ['Joined', joinedCarts],
+            ].map(([label, group]) => group.length > 0 && (
               <div className="cart-list-group" key={label}>
                 <h3>{label} · {group.length}</h3>
                 <ul>
@@ -860,109 +754,33 @@ function MessagingPage() {
                       <button
                         type="button"
                         className="conversation-button"
-                        aria-current={conversation.cartid === selectedId ? 'true' : undefined}
-                        onClick={() => navigate(`/messages/${conversation.cartid}?view=details`)}
+                        aria-current={
+                          conversation.cartid === selectedId
+                            ? 'true'
+                            : undefined
+                        }
+                        onClick={() =>
+                          navigate(
+                            `/messages/${conversation.cartid}?view=details`,
+                          )
+                        }
                       >
-                        <strong>Cart #{conversation.cartid}</strong>
-                        <span>{conversation.location || 'Pickup location not specified'}</span>
-                        <span className={`badge cart-status${isOpen(conversation) ? '' : ' is-closed'}`}>
-                          {isOpen(conversation) ? 'Active' : 'Closed'}
+                        <strong>{getCartTitle(conversation)}</strong>
+                        <span>
+                          {conversation.location ||
+                            'Pickup location not specified'}
+                        </span>
+                        <span className="badge cart-status">
+                          {getCartStatus(conversation)}
                         </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-            <ul>
-              {rankedCarts.map(conversation => (
-                <li key={conversation.cartid}>
-                  <button type="button" className="conversation-button" aria-current={conversation.cartid === selectedId ? 'true' : undefined} onClick={() => navigate(`/messages/${conversation.cartid}`)}>
-                    <strong>{getCartTitle(conversation)}</strong>
-                    <span>{conversation.location || 'Pickup location not specified'} · {getCartStatus(conversation)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </aside>
-          {cart && <div className="cart-details">
-            <section className="cart-cell cart-progress" aria-labelledby="progress-title">
-                {myParticipant && (
-                  <div className="contribution-panel">
-                    <div className="contribution-summary">
-                      <div>
-                        <span>Your contribution</span>
-                        <strong>
-                          ${Number(myParticipant.amountcontributed).toFixed(2)}
-                        </strong>
-                      </div>
-                      {isOpen(cart) && !editingContribution && (
-                        <button
-                          className="contribution-edit-button"
-                          type="button"
-                          disabled={savingContribution || cartActionBusy}
-                          onClick={() => {
-                            setContribution(String(myParticipant.amountcontributed))
-                            setContributionResults(previous => ({
-                              ...previous,
-                              [selectedId]: {},
-                            }))
-                            setEditingContributionCartId(selectedId)
-                          }}
-                        >
-                          Edit contribution
-                        </button>
-                      )}
-                    </div>
-                    {editingContribution && isOpen(cart) && (
-                      <form className="contribution-form" onSubmit={saveContribution}>
-                        <label htmlFor="contribution-amount">Your contribution</label>
-                        <div className="contribution-controls">
-                          <input
-                            id="contribution-amount"
-                            type="number"
-                            min="0.01"
-                            max="99999999.99"
-                            step="0.01"
-                            required
-                            autoFocus
-                            value={contribution}
-                            onChange={event => setContribution(event.target.value)}
-                            disabled={savingContribution || cartActionBusy}
-                          />
-                          <button
-                            className="join-button"
-                            type="submit"
-                            disabled={savingContribution || cartActionBusy}
-                          >
-                            {savingContribution ? 'Saving...' : 'Save contribution'}
-                          </button>
-                          <button
-                            className="contribution-edit-button"
-                            type="button"
-                            disabled={savingContribution || cartActionBusy}
-                            onClick={() => {
-                              setContribution(String(myParticipant.amountcontributed))
-                              setEditingContributionCartId(null)
-                              setContributionResults(previous => ({
-                                ...previous,
-                                [selectedId]: {},
-                              }))
-                            }}
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                    {contributionError && <p role="alert">{contributionError}</p>}
-                    {contributionSuccess && <p role="status">{contributionSuccess}</p>}
-                  </div>
-                )}
-              <div className="details-row"><h2 id="progress-title">Group Cart Progress</h2><strong>{percentage}% of goal</strong></div>
-              <div className="progress-track" role="progressbar" aria-label="Group cart delivery minimum" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0, Math.min(percentage, 100))} aria-valuetext={`${percentage}% of goal`}>
-                <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(percentage, 100))}%` }} />
               </div>
             ))}
-            {!loadingCarts && carts.length > 0 && (
+
+            {!loadingCarts && closedCarts.length > 0 && (
               <details className="cart-list-group closed-cart-group">
                 <summary>Closed · {closedCarts.length}</summary>
                 <ul>
@@ -971,12 +789,25 @@ function MessagingPage() {
                       <button
                         type="button"
                         className="conversation-button"
-                        aria-current={conversation.cartid === selectedId ? 'true' : undefined}
-                        onClick={() => navigate(`/messages/${conversation.cartid}?view=details`)}
+                        aria-current={
+                          conversation.cartid === selectedId
+                            ? 'true'
+                            : undefined
+                        }
+                        onClick={() =>
+                          navigate(
+                            `/messages/${conversation.cartid}?view=details`,
+                          )
+                        }
                       >
-                        <strong>Cart #{conversation.cartid}</strong>
-                        <span>{conversation.location || 'Pickup location not specified'}</span>
-                        <span className="badge cart-status is-closed">Closed</span>
+                        <strong>{getCartTitle(conversation)}</strong>
+                        <span>
+                          {conversation.location ||
+                            'Pickup location not specified'}
+                        </span>
+                        <span className="badge cart-status is-closed">
+                          {getCartStatus(conversation)}
+                        </span>
                       </button>
                     </li>
                   ))}
@@ -1130,68 +961,11 @@ function MessagingPage() {
                     </div>
                   </div>
                   {cartFieldResult.cartId === cart.cartid && cartFieldResult.error && (
-                    <p className="cart-edit-error" role="alert">{cartFieldResult.error}</p>
-                </li>)}
-              </ul>
-            </section>
-            <section className="cart-cell pickup-details" aria-labelledby="pickup-title">
-              <div className="details-row">
-                <h2 id="pickup-title">
-                  <MapPin size={16} aria-hidden="true" />
-                  Meetup Hand-off Location
-                </h2>
-              </div>
-              <strong>Common Pickup Spot: {cart.location || 'Not specified'}</strong>
-            </section>
-                {(
-                  (isOwner && ['Active', 'Closed'].includes(cart.status)) ||
-                  (!isOwner && myParticipant && isOpen(cart))
-                ) && (
-                  <div className="cart-management">
-                    <button
-                      className="leave-cart-button"
-                      type="button"
-                      disabled={cartActionBusy || savingContribution}
-                      onClick={() => {
-                        if (isOwner) {
-                          void handleCancelCart()
-                        } else {
-                          void handleLeaveCart()
-                        }
-                      }}
-                    >
-                      {cartAction?.cartId === cart.cartid && cartAction.pending
-                        ? isOwner ? 'Canceling...' : 'Leaving...'
-                        : isOwner ? 'Cancel Cart' : 'Leave Cart'}
-                    </button>
-                    {cartAction?.cartId === cart.cartid && cartAction.error && (
-                      <p role="alert">{cartAction.error}</p>
-                    )}
-                  </div>
-                )}
-                </div>}
-          <section className="cart-cell group-chat" aria-labelledby="chat-title">
-            <div className="details-row chat-heading"><div>
-             <h2 id="chat-title">{cart ? `${getCartTitle(cart)} Group Chat`: 'Select a cart conversation'}</h2>
-              {cart && <p>{listMembers.length} neighbors · {getCartStatus(cart)}</p>}
-            </div></div>
-            {!loadingCarts && routeId && (!validId || !cart) && !error && <p role="alert">This cart conversation is not available to your account.</p>}
-            {chatError && <p role="alert">{chatError}</p>}
-              {messageErrors[selectedId] && (
-                  <p role="alert">{messageErrors[selectedId]}</p>)}
-                  {cart && currentPage.nextCursor && (
-                    <button
-                      className="load-older-messages"
-                      type="button"
-                      disabled={currentPage.loading || messageBusy[selectedId]}
-                      onClick={loadOlderMessages}
-                    >
-                      {currentPage.loading
-                        ? 'Loading earlier messages…'
-                        : 'Load earlier messages'}
-                    </button>
+                    <p className="cart-edit-error" role="alert">
+                      {cartFieldResult.error}
+                    </p>
                   )}
-                </section>
+                  </section>
                 <section className="cart-cell cart-progress" aria-labelledby="progress-title">
                   <div className="details-row">
                     <h2 id="progress-title">Order minimum &amp; your share</h2>
@@ -1261,10 +1035,116 @@ function MessagingPage() {
                   <h2 id="pickup-title">Pickup &amp; timing</h2>
                   <div className="setup-grid pickup-grid">
                     <div><small>Pickup location (common spot)</small><strong>{cart.location || 'Not specified'}</strong></div>
-                    <div><small>Deadline</small><strong>{deadlineLabel}</strong></div>
+                      <div className="editable-cart-field">
+                        <small>Deadline</small>
+                        {editingCartId === cart.cartid &&
+                        editingCartField === 'deadline' ? (
+                          <>
+                            <input
+                              aria-label="Cart deadline"
+                              type="datetime-local"
+                              value={cartFieldDraft}
+                              onChange={event => setCartFieldDraft(event.target.value)}
+                              disabled={savingCartField}
+                            />
+                            <div className="cart-edit-actions">
+                              <button
+                                type="button"
+                                onClick={saveCartField}
+                                disabled={savingCartField || !cartFieldDraft}
+                              >
+                                {savingCartField ? 'Saving…' : 'Save'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelCartFieldEdit}
+                                disabled={savingCartField}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="cart-field-value">
+                            <strong>{deadlineLabel}</strong>
+
+                            {isCartOwner && isOpen(cart) && (
+                              <button
+                                className="cart-edit-button"
+                                type="button"
+                                aria-label="Edit deadline"
+                                disabled={savingCartField}
+                                onClick={() =>
+                                  beginCartFieldEdit(
+                                    'deadline',
+                                    toLocalDateTime(cart.deadline),
+                                  )
+                                }
+                              >
+                                <Pencil size={14} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     <div><small>Max participants (including you)</small><strong>{cart.max_participant_count ?? 'Not specified'}</strong></div>
                   </div>
-                  {cart.notes && <div className="cart-notes"><small>Notes (optional)</small><strong>{cart.notes}</strong></div>}
+                  <div className="cart-notes editable-cart-field">
+                    <small>Notes (optional)</small>
+                    {editingCartId === cart.cartid &&
+                    editingCartField === 'notes' ? (
+                      <>
+                        <textarea
+                          aria-label="Cart notes"
+                          maxLength={500}
+                          rows={3}
+                          value={cartFieldDraft}
+                          onChange={event => setCartFieldDraft(event.target.value)}
+                          disabled={savingCartField}
+                        />
+                        <div className="cart-edit-actions">
+                          <button
+                            type="button"
+                            onClick={saveCartField}
+                            disabled={savingCartField}
+                          >
+                            {savingCartField ? 'Saving…' : 'Save'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelCartFieldEdit}
+                            disabled={savingCartField}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="cart-field-value">
+                        <strong>{cart.notes || 'No notes added'}</strong>
+                        {isCartOwner && isOpen(cart) && (
+                          <button
+                            className="cart-edit-button"
+                            type="button"
+                            aria-label="Edit notes"
+                            disabled={savingCartField}
+                            onClick={() =>
+                              beginCartFieldEdit('notes', cart.notes || '')
+                            }
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {cartFieldResult.cartId === cart.cartid &&
+                    cartFieldResult.error &&
+                    ['notes', 'deadline'].includes(editingCartField) && (
+                      <p className="cart-edit-error" role="alert">
+                        {cartFieldResult.error}
+                      </p>
+                    )}
+                  </div>
                 </section>
                 <section className="cart-cell" aria-labelledby="members-title">
                   <div className="details-row"><h2 id="members-title">Who's in this cart</h2><span className="badge">{listMembers.length} neighbors</span></div>
@@ -1401,17 +1281,7 @@ function MessagingPage() {
                 </>}
                 {cart && !canSend && <p>This cart is closed. Previous messages remain available.</p>}
               </section>
-              })}
-            </div>
-            {cart && canSend && <>
-              <div className="quick-replies"><small>Quick:</small>
-                {['Heading down now', "I'm in the lobby"].map(reply => <button className="filter-button" key={reply} type="button" disabled={loadingChat} onClick={() => sendMessage(reply)}>{reply}</button>)}
-              </div>
-              <form className="composer" onSubmit={event => { event.preventDefault(); sendMessage(draft, true) }}>
-                <input aria-label="Message" placeholder={`Message ${getCartTitle(cart)}...`} maxLength={2000} value={draft} onChange={event => setDraft(event.target.value)} />
-                <button className="join-button" type="submit" disabled={!draft.trim() || loadingChat}>Send <Send size={16} aria-hidden="true" /></button>
-              </form>
-            </>}
+              </>}
             {!loadingCarts && routeId && (!validId || !cart) && !error && (
               <section className="cart-cell empty-workspace" role="alert">
                 <p>This cart conversation is not available to your account.</p>
@@ -1420,45 +1290,6 @@ function MessagingPage() {
           </div>
         </div>
       </main>
-      {cartConfirmation && (
-        <CartActionDialog
-          title={cartConfirmation.kind === 'cancel'
-            ? 'Cancel this cart?'
-            : 'Leave this cart?'}
-          description={cartConfirmation.kind === 'cancel'
-            ? `Canceling "${cartConfirmation.title}" stops contributions and new messages. The cart stays in history.`
-            : `You will leave "${cartConfirmation.title}" and lose access to its group chat.`}
-          confirmLabel={cartConfirmation.kind === 'cancel'
-            ? 'Cancel Cart'
-            : 'Leave Cart'}
-          busy={
-            cartAction?.cartId === cartConfirmation.cartId &&
-            cartAction.pending
-          }
-          error={
-            cartAction?.cartId === cartConfirmation.cartId
-              ? cartAction.error
-              : ''
-          }
-          onDismiss={() => {
-            if (!cartActionLock.current) setCartConfirmation(null)
-          }}
-          onConfirm={() => {
-            const { cartId, kind } = cartConfirmation
-
-            if (selectedCartRef.current !== cartId) {
-              setCartConfirmation(null)
-              return
-            }
-
-            if (kind === 'cancel') {
-              void handleCancelCart(cartId)
-            } else {
-              void handleLeaveCart(cartId)
-            }
-          }}
-        />
-      )}
       <footer>Co-Cart · Neighborhood group order cart</footer>
     </div>
   )

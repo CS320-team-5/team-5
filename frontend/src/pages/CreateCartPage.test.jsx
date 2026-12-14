@@ -4,14 +4,21 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CreateCartPage } from './CreateCartPage'
-import { createCart } from '../services/cart'
+import { createCart, getActiveCart } from '../services/cart'
+import { getStoreTags } from '../services/store'
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: null, status: 'ready' }),
 }))
 
-vi.mock('../services/cart', () => ({
+vi.mock('../services/cart', async importOriginal => ({
+  ...await importOriginal(),
   createCart: vi.fn(),
+  getActiveCart: vi.fn(),
+}))
+
+vi.mock('../services/store', () => ({
+  getStoreTags: vi.fn(),
 }))
 
 vi.mock('../services/user', () => ({
@@ -58,15 +65,24 @@ vi.mock('@geoapify/react-geocoder-autocomplete', () => ({
 
 beforeEach(() => {
   vi.resetAllMocks()
+  getActiveCart.mockResolvedValue([])
+  getStoreTags.mockResolvedValue([
+    { storeid: 3, enterprisename: 'DoorDash', active_cart_count: 0 },
+  ])
   createCart.mockResolvedValue({ title: 'Dinner run' })
 })
 
 afterEach(cleanup)
 
 async function fillRequiredFields(user, container, locationMode) {
-  await user.type(container.querySelector('#cart-name-input'), 'Dinner run')
+  const titleInput = await screen.findByRole('textbox', {
+    name: /cart title/i,
+  })
+  await waitFor(() => expect(titleInput.disabled).toBe(false))
+  await user.clear(titleInput)
+  await user.type(titleInput, 'Dinner run')
   await user.click(screen.getByRole('button', { name: 'Select DoorDash' }))
-  await user.type(screen.getByLabelText('Target Minimum'), '50')
+  await user.type(screen.getByLabelText(/Target Minimum/i), '50')
   await user.type(screen.getByLabelText("Total collected"), '14')
   if (locationMode === 'manual') {
     await user.type(screen.getByRole('textbox', { name: 'Pickup location' }), 'home')

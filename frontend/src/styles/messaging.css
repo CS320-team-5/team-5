@@ -673,6 +673,8 @@
   margin: 3px 4px 5px;
   color: var(--muted-text-color);
   font-size: 11px;
+}
+
 .messaging-page .cart-management {
   display: grid;
   justify-items: start;
@@ -923,7 +925,8 @@
 }
 
 .messaging-page .editable-cart-field input,
-.messaging-page .editable-cart-field select {
+.messaging-page .editable-cart-field select,
+.messaging-page .editable-cart-field textarea {
   width: 100%;
   min-width: 0;
   padding: 6px 8px;
@@ -931,6 +934,17 @@
   border-radius: 6px;
   background: var(--field-active-color);
   color: var(--chat-text-color);
+}
+
+.messaging-page .editable-cart-field textarea {
+  box-sizing: border-box;
+  font: inherit;
+  resize: vertical;
+}
+
+.messaging-page .cart-notes {
+  display: grid;
+  gap: 8px;
 }
 
 .messaging-page .cart-edit-actions {
