@@ -9,7 +9,7 @@ import StoreTagSelector from "../components/StoreTagSelector";
 import { getStoreTags, type StoreTag } from "../services/store";
 import { useAuth } from "../auth/AuthContext";
 import { getCurrentUser, getPublicUser } from "../services/user";
-import { UserRoundGroup } from "lucide-react";
+import { UserRoundGroup, PiggyBank } from "lucide-react";
 import { GeoapifyGeocoderAutocomplete, GeoapifyContext } from "@geoapify/react-geocoder-autocomplete";
 // @ts-ignore
 import '../styles/geoapify.css';
@@ -264,7 +264,7 @@ export function CreateCartPage() {
                   </div>
                 </div>
                 <div className="notice-section">
-                  <span><img src="/piggy_bank.svg" /></span>
+                  <span><PiggyBank /></span>
                   <div className={theme["info-text"]}>
                     Future cart participants need to add <span className="notice-text">${Math.max(0,Number(priceValues.targetMin) - Number(priceValues.initValue)).toFixed(2)}</span> to reach minimum
                   </div>
