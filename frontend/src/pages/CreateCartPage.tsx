@@ -151,6 +151,7 @@ export function CreateCartPage() {
   const [cartList, setCartList] = useState<CartDetails[]>([]);
   const [loadError, setLoadError] = useState<string | null>();
   const [cartLoading, setCartLoading] = useState<boolean>(false);
+  const [wantNewCart, setWantNewCart] = useState(false);
 
   function handleSetDate(newDateString: string) {
     const newDate = Date.parse(newDateString);
@@ -390,8 +391,30 @@ export function CreateCartPage() {
                   type="text" id="notes-input" name="notes-input" maxLength={500} className={theme["info-text"]}
                   placeholder="e.g. Ordering one large pizza, will text when courier arrives"
                 />
-              </div>{submitError && <p role="alert">{submitError}</p>}{submitSuccess && <p role="status">{submitSuccess}</p>}
-              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null || deadline === null}>
+              </div>
+              <div id="want-new-cart-checkbox" className={theme['info-text']}>
+                {
+                  filteredList.length > 0 ?
+                    <>
+                      <input 
+                        type="checkbox" id="want-new-cart" 
+                        name="want-new-cart" checked={wantNewCart} 
+                        onChange={() => setWantNewCart(!wantNewCart)}
+                      />
+                      <label htmlFor="want-new-cart">I have reviewed the available carts, but want to make my own.</label>
+                    </>
+                  :
+                    <>
+                      <input
+                        type="checkbox" id="want-new-cart"
+                        name="want-new-cart" checked disabled
+                      />
+                      <label htmlFor="want-new-cart">No carts matching.</label>
+                    </>
+                }
+              </div>
+              {submitError && <p role="alert">{submitError}</p>}{submitSuccess && <p role="status">{submitSuccess}</p>}
+              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null || deadline === null || (filteredList.length > 0 && !wantNewCart)}>
                 {isSubmitting ? "Creating cart..." : "Create Cart"}
               </button>
             </form>
