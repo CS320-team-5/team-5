@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import App from "./App";
 import { AuthProvider } from "./auth/AuthContext";
 import { getSession } from "./services/auth";
+import { isVerifiedUser } from "./components/profilePage/profileFormatting";
 
 vi.mock("./services/auth", () => ({
   getSession: vi.fn(),
@@ -43,6 +44,7 @@ test("a signed-out visitor sees public community activity without private accoun
   openPage("/profile/42");
 
   expect(await screen.findByRole("heading", { name: "Avery Tran" })).toBeTruthy();
+  expect(await screen.findByRole("img", { name: "Verified user" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Community activity" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Reviews" })).toBeTruthy();
   expect((await screen.findByText("2")).closest("div").querySelector("dt").textContent).toContain("Total Carts Hosted");
@@ -61,6 +63,14 @@ test("a signed-out visitor sees public community activity without private accoun
     "/api/user/42",
     "/api/user/42/activity",
   ]);
+});
+
+test.each([
+  [5, 5, false],
+  [6, 2.99, false],
+  [6, 3, true],
+])("verification requires more than five contributions and a 3-star rating", (contributionCount, rating, expected) => {
+  expect(isVerifiedUser(contributionCount, rating)).toBe(expected);
 });
 
 test.each([42, 7])("public profile uses the same activity for signed-in viewers (%s)", async accountUserId => {
@@ -148,18 +158,9 @@ test("settings loads and updates only the signed-in account", async () => {
     user: { id: "account-id", email: "sam@example.test", created_at: "2025-01-01" },
   });
   const profile = { userid: 7, name: "Sam", location: null };
-  const settings = {
-    courier_arrival_sms: false,
-    nearby_cart_alerts: false,
-    member_direct_chat_alerts: false,
-  };
   const api = vi.fn(async (path, options) => {
     if (path === "/api/user/me") return Response.json({
       ...profile,
-      ...(options.method === "PATCH" ? JSON.parse(options.body) : {}),
-    });
-    if (path === "/api/user/me/settings") return Response.json({
-      ...settings,
       ...(options.method === "PATCH" ? JSON.parse(options.body) : {}),
     });
     return Response.json([]);
@@ -169,22 +170,21 @@ test("settings loads and updates only the signed-in account", async () => {
 
   openPage("/settings");
 
-  const name = await screen.findByLabelText("Full Name");
+  const name = await screen.findByLabelText("Full name");
   expect(name.value).toBe("Sam");
-  expect(screen.getByLabelText("Sign-in Email").value).toBe("sam@example.test");
-  expect(screen.getByRole("heading", { name: "Personal Information" })).toBeTruthy();
+  expect(screen.getByLabelText("Email address").value).toBe("sam@example.test");
+  expect(document.querySelector(".settings-page .profile-avatar")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Cart Alerts" })).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Personal information" })).toBeTruthy();
   await user.clear(name);
   await user.type(name, "Sam Lee");
-  await user.click(await screen.findByRole("checkbox", { name: "Direct messages" }));
-  await user.click(screen.getByRole("button", { name: "Save Profile" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByText("Profile changes saved.")).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "Save Alert Preferences" }));
-  expect(await screen.findByText("Alert preferences saved.")).toBeTruthy();
   const writes = api.mock.calls.filter(([, options]) => options.method === "PATCH");
   expect(writes.map(([path, options]) => [path, JSON.parse(options.body)])).toEqual([
     ["/api/user/me", { name: "Sam Lee", location: null }],
-    ["/api/user/me/settings", { member_direct_chat_alerts: true }],
   ]);
   expect(writes.every(([, options]) => new Headers(options.headers).get("Authorization") === "Bearer test-token")).toBe(true);
 });
@@ -246,6 +246,7 @@ test("the private profile shows signed-in activity and changes the chart period"
   openPage("/profile");
 
   expect(await screen.findByRole("heading", { name: "RobertB" })).toBeTruthy();
+  expect(screen.queryByRole("img", { name: "Verified user" })).toBeNull();
   expect((await screen.findByRole("link", { name: "View Cart #12" })).getAttribute("href")).toBe("/messages/12");
   expect(screen.getByRole("row", { name: /Market #12 \$42\.50/ })).toBeTruthy();
   expect(screen.getByText("5 reviews received")).toBeTruthy();
@@ -253,6 +254,35 @@ test("the private profile shows signed-in activity and changes the chart period"
   expect(screen.getByRole("button", { name: "Weekly" }).getAttribute("aria-pressed")).toBe("true");
   expect(api.mock.calls.filter(([path]) => path !== "/api/store").every(([, options]) =>
     new Headers(options.headers).get("Authorization") === "Bearer test-token")).toBe(true);
+});
+
+test("the private profile shows the verified badge after six qualifying contributions", async () => {
+  getSession.mockResolvedValue({ access_token: "test-token", user: { id: "account-id" } });
+  const carts = Array.from({ length: 6 }, (_, index) => ({
+    cartid: index + 1,
+    storeid: 3,
+    owneruserid: 42,
+    status: "Active",
+    deadline: "2099-12-17T12:00:00Z",
+  }));
+  const fixtures = {
+    "/api/user/me": { userid: 7, name: "RobertB", location: "Springfield" },
+    "/api/message/carts": carts,
+    "/api/store": [{ storeid: 3, enterprisename: "Market" }],
+    "/api/user/me/reputation": [0, 0, 1, 0, 0],
+  };
+  const api = vi.fn(async path => {
+    if (path.startsWith("/api/cart/") && path.endsWith("/participants")) {
+      return Response.json([{ userid: 7, amountcontributed: "10.00", joindate: "2026-12-03" }]);
+    }
+    return Response.json(fixtures[path]);
+  });
+  vi.stubGlobal("fetch", api);
+
+  openPage("/profile");
+
+  expect(await screen.findByText("RobertB", { selector: "h1" })).toBeTruthy();
+  expect(await screen.findByRole("img", { name: "Verified user" })).toBeTruthy();
 });
 
 test("the private profile asks guests to log in before fetching activity", async () => {

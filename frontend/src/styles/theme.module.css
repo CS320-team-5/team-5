@@ -372,6 +372,12 @@
   text-align: left;
 }
 
+.account-dropdown-item:focus-visible {
+  outline: 2px solid var(--primary-green);
+  outline-offset: -3px;
+}
+
+.account-dropdown-item:focus-visible,
 .account-dropdown-item:hover {
   background-color: var(--surface-hover-color);
 }

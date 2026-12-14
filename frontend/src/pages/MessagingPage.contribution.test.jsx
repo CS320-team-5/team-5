@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, act, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { beforeEach, afterEach, test, expect, vi } from 'vitest'
@@ -28,6 +28,8 @@ vi.mock('../services/message', () => ({
 vi.mock('../services/store', () => ({
   createStoreTag: vi.fn(),
   getStoreTags: vi.fn(),
+  leaveCart: vi.fn(),
+  cancelCart: vi.fn(),
 }))
 
 vi.mock('../components/AppHomeLink', () => ({
@@ -53,6 +55,22 @@ const participant = {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      writable: true,
+      value() {
+        this.setAttribute('open', '')
+      },
+    },
+    close: {
+      configurable: true,
+      writable: true,
+      value() {
+        this.removeAttribute('open')
+      },
+    },
+  })
   api.getMyProfile.mockResolvedValue({ userid: 7, name: 'Test User' })
   api.getMyMessageCarts.mockResolvedValue([cart])
   api.getCartMembers.mockResolvedValue([participant])
@@ -77,6 +95,9 @@ async function saveSixDollars() {
         <Route path="/messages/:cartId" element={<MessagingPage />} />
       </Routes>
     </MemoryRouter>
+  )
+  await user.click(
+    await screen.findByRole('button', { name: 'Edit contribution' })
   )
   const input = await screen.findByLabelText('Your contribution')
   await waitFor(() => {
@@ -330,7 +351,13 @@ test('saves the contribution and updates the total', async () => {
     .mockResolvedValue([{ ...cart, currentamount: '6.00' }])
     .mockResolvedValueOnce([cart])
   await saveSixDollars()
-  expect(await screen.findByText('$6.00')).toBeTruthy()
+  expect(
+    await screen.findByText('$6.00', { selector: '.cart-total' })
+  ).toBeTruthy()
+  expect(screen.queryByLabelText('Your contribution')).toBeNull()
+  expect(
+    screen.getByRole('button', { name: 'Edit contribution' })
+  ).toBeTruthy()
   expect(api.updateMyContribution).toHaveBeenCalledWith(10, '6.00')
 })
 
@@ -338,7 +365,9 @@ test('shows an error when saving fails', async () => {
   api.updateMyContribution.mockRejectedValue(new Error('Save failed'))
   await saveSixDollars()
   expect(await screen.findByText('Save failed')).toBeTruthy()
-  expect(screen.getByText('$5.00')).toBeTruthy()
+  expect(
+    screen.getByText('$5.00', { selector: '.cart-total' })
+  ).toBeTruthy()
 })
 
 test('removes server-deleted messages while retaining failed optimistic messages', async () => {
@@ -382,9 +411,13 @@ test('keeps contribution feedback with the cart that started the save', async ()
       <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
     </MemoryRouter>
   )
+  await user.click(
+    await screen.findByRole('button', { name: 'Edit contribution' })
+  )
   fireEvent.change(await screen.findByLabelText('Your contribution'), { target: { value: '6.00' } })
   await user.click(screen.getByRole('button', { name: 'Save contribution' }))
   await user.click(await screen.findByRole('button', { name: /Cart #11/ }))
+  await user.click(await screen.findByRole('button', { name: 'Edit contribution' }))
   expect(screen.getByRole('button', { name: 'Save contribution' }).textContent).toContain('Save contribution')
   expect(screen.getByRole('button', { name: 'Save contribution' }).disabled).toBe(false)
   await act(async () => finishSave({ ...participant, amountcontributed: '6.00' }))
@@ -539,13 +572,16 @@ test('a participant refresh started before a contribution save cannot overwrite 
     await Promise.resolve(); await Promise.resolve()
   })
   expect(api.getCartMembers).toHaveBeenCalledTimes(2)
-
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Edit contribution' })
+  )
   fireEvent.change(screen.getByLabelText('Your contribution'), { target: { value: '6.00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save contribution' }))
   await act(async () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     await Promise.resolve(); await Promise.resolve()
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Edit contribution' }))
   expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
   expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
 
@@ -705,4 +741,137 @@ test.each(['edit', 'delete'])(
       confirm.mockRestore()
     }
   }
+)
+
+const cartActions = [
+  {
+    kind: 'cancel',
+    button: 'Cancel Cart',
+    title: 'Cancel this cart?',
+    owneruserid: 7,
+  },
+  {
+    kind: 'leave',
+    button: 'Leave Cart',
+    title: 'Leave this cart?',
+    owneruserid: 99,
+  },
+]
+
+async function openCartAction(action) {
+  const user = userEvent.setup()
+  api.getMyMessageCarts.mockResolvedValue([
+    { ...cart, owneruserid: action.owneruserid },
+  ])
+  render(
+    <MemoryRouter initialEntries={['/messages/10']}>
+      <Routes>
+        <Route
+          path="/messages/:cartId?"
+          element={<MessagingPage />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await user.click(
+    await screen.findByRole('button', { name: action.button }),
+  )
+  const dialog = await screen.findByRole('dialog', {
+    name: action.title,
+  })
+  return { user, dialog }
+}
+
+test.each(cartActions)(
+  '$kind: going back makes no API request',
+  async action => {
+    const { user, dialog } = await openCartAction(action)
+    expect(api.leaveCart).not.toHaveBeenCalled()
+    expect(api.cancelCart).not.toHaveBeenCalled()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Go back' }),
+    )
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.leaveCart).not.toHaveBeenCalled()
+    expect(api.cancelCart).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: action.button }),
+    ).toBeTruthy()
+  },
+)
+
+test.each(cartActions)(
+  '$kind: confirming updates My Carts',
+  async action => {
+    const request = action.kind === 'cancel'
+      ? api.cancelCart
+      : api.leaveCart
+    request.mockResolvedValue(
+      action.kind === 'cancel'
+        ? { ...cart, status: 'Canceled' }
+        : undefined,
+    )
+    const { user, dialog } = await openCartAction(action)
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: action.button,
+      }),
+    )
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+    expect(request).toHaveBeenCalledExactlyOnceWith(10)
+    const sidebar = screen.getByRole('complementary', {
+      name: 'My Carts',
+    })
+    if (action.kind === 'cancel') {
+      expect(
+        within(sidebar).getByRole('button', {
+          name: /Cart #10/,
+        }).textContent,
+      ).toContain('Canceled')
+      expect(screen.queryByLabelText('Message')).toBeNull()
+    } else {
+      expect(
+        within(sidebar).queryByRole('button', {
+          name: /Cart #10/,
+        }),
+      ).toBeNull()
+    }
+  },
+)
+
+test.each(cartActions)(
+  '$kind: a failed request keeps the dialog available for retry',
+  async action => {
+    const request = action.kind === 'cancel'
+      ? api.cancelCart
+      : api.leaveCart
+    request.mockRejectedValueOnce(
+      new Error('Please try again'),
+    )
+    const { user, dialog } = await openCartAction(action)
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: action.button,
+      }),
+    )
+    expect(
+      (await within(dialog).findByRole('alert')).textContent,
+    ).toContain('Please try again')
+    expect(
+      within(dialog).getByRole('button', {
+        name: action.button,
+      }).disabled,
+    ).toBe(false)
+    const sidebar = screen.getByRole('complementary', {
+      name: 'My Carts',
+    })
+    expect(
+      within(sidebar).getByRole('button', {
+        name: /Cart #10/,
+      }),
+    ).toBeTruthy()
+    expect(request).toHaveBeenCalledExactlyOnceWith(10)
+  },
 )

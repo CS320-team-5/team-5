@@ -77,3 +77,22 @@ export const getCartMessagePage = (id, cursor = null) => {
   }
   return api(`/api/message/cart/${id}/page?${query}`)
 }
+
+export const updateCartDetails = (id, changes) =>
+  api(`/api/cart/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(changes),
+  }, 'Could not update the cart.')
+
+export const cancelCart = id =>
+  updateCartDetails(id, { status: 'Canceled' })
+
+export const deleteCart = id =>
+  api(`/api/cart/${id}`, {
+    method: 'DELETE',
+  }, 'Could not delete the cart.')
+
+export const leaveCart = id =>
+  api(`/api/cart/${id}/participants/me`, {
+    method: 'DELETE',
+  }, 'Could not leave the cart.')

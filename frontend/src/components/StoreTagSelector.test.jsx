@@ -31,7 +31,7 @@ test('suggests an existing tag despite a typo', async () => {
   const user = userEvent.setup()
   render(<TestForm />)
   await screen.findByRole('button', { name: '#target' })
-  await user.type(screen.getByLabelText('1. Store or Service Tag'), 'targt')
+  await user.type(screen.getByLabelText('2. Store or Service Tag*'), 'targt')
   await user.click(screen.getByRole('button', { name: '#target' }))
   expect(screen.getByText('Selected: #target')).toBeTruthy()
   expect(document.querySelector('input[name="store"]').value).toBe('6')
@@ -45,7 +45,7 @@ test('adds and selects a new tag', async () => {
   render(<TestForm />)
   await screen.findByRole('button', { name: '#target' })
   await user.type(
-    screen.getByLabelText('1. Store or Service Tag'),
+    screen.getByLabelText('2. Store or Service Tag*'),
     'DoorDash',
   )
   await user.click(
@@ -62,7 +62,7 @@ test('shows an error when adding a tag fails', async () => {
   render(<TestForm />)
   await screen.findByRole('button', { name: '#target' })
   await user.type(
-    screen.getByLabelText('1. Store or Service Tag'),
+    screen.getByLabelText('2. Store or Service Tag*'),
     'DoorDash',
   )
   await user.click(

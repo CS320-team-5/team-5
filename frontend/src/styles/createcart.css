@@ -1,7 +1,8 @@
-#create-cart-page, #create-cart-page {
+#create-cart-page {
   font-family: "Plus Jakarta Sans", sans-serif;
   font-size: 14px;
   color: var(--general-text-color);
+  padding: 16px 24px;
 }
 
 /* appears for the notice sections */
@@ -15,17 +16,30 @@
 /* the following should be standardized: background, banner, logo */
 #create-cart-page {
   background-color: var(--page-bg-color);
-  min-height: 100vh;
-  padding: 16px 24px;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
 }
 
-/* the form can potentially be standardized between the "form" pages -- login, signup, creation */
-#create-cart-page #form-section {
-  display: flex;
-  flex-direction: column;
-  place-items: center;
+/* the body of the page -- holds the create and select panes */
+#create-cart-page #form-body {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  justify-items: center;
+  min-height: 0;
+  padding-top: 25px;
+  column-gap: 10px;
 }
-#create-cart-page #form-container {
+/*
+Following is not currently in use -- considering removal.
+#create-cart-page .pane {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  width: min(100%, 640px);
+}
+#create-cart-page .form-container {
   width: min(100%, 640px);
   height: auto;
   background-color: var(--surface-color);
@@ -35,8 +49,26 @@
   flex-direction: column;
   gap: 24px;
 }
+*/
 
-#create-cart-page #start-cart-header {
+/* class handling styling for the two panes. */
+#create-cart-page .pane-container {
+  overflow-y: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  min-width: 100%;
+  height: auto;
+  background-color: var(--surface-color);
+  border-radius: 12px;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* handling styling for BOTH titles */
+#create-cart-page .create-select-header {
   display: flex;
   gap: 4px;
   flex-direction: column;
@@ -139,7 +171,19 @@
   background-color: var(--brand-fill);
   border: none;
 }
-#create-cart-page #submitBtn:hover {
+#create-cart-page [role="alert"] {
+  color: light-dark(currentColor, var(--error-text-color));
+}
+
+#create-cart-page [role="status"] {
+  color: light-dark(currentColor, var(--success-text-color));
+}
+
+#create-cart-page #submitBtn:disabled {
+  background: light-dark(var(--brand-fill), var(--brand-fill-disabled));
+  cursor: not-allowed;
+}
+#create-cart-page #submitBtn:hover:not(:disabled) {
   background-color: var(--brand-fill-strong);
 }
 
@@ -246,18 +290,22 @@
   width: 100%;
   min-width: 0;
   padding: 12px 16px;
-  border: 1px solid #dce3ee;
+  border: 1px solid light-dark(#dce3ee, var(--field-border-color));
   border-radius: 12px;
-  background: #eef2ff;
-  color: #203047;
+  background: var(--field-active-color);
+  color: var(--chat-text-color);
   font: inherit;
 }
 
 #create-cart-page #cart-title:focus-visible {
-  outline: 2px solid #00855b;
+  outline: 2px solid var(--primary-green);
   outline-offset: 2px;
 }
 
 #create-cart-page #cart-title:disabled {
   opacity: 0.65;
+}
+
+#create-cart-page .reqStar {
+  color: #b5260b;
 }

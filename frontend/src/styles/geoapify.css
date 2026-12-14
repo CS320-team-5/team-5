@@ -8,7 +8,8 @@
 }
 
 .geoapify-autocomplete-input {
-    outline: none;
+    background: var(--native-field-color);
+    color: var(--body-text-color);
     height: 44px;
     padding: 0px 8px;
     width: 100%;
@@ -21,13 +22,19 @@
 
 }
 
+.geoapify-autocomplete-input:focus-visible {
+    outline: 2px solid var(--store-focus-color);
+    outline-offset: 2px;
+}
+
 .geoapify-autocomplete-items {
     position: absolute;
     top: calc(100% + 2px);
     left: 0;
     right: 0;
 
-    background-color: #fff;
+    background-color: var(--surface-color);
+    color: var(--body-text-color);
     border-radius: 8px;
     border: none;
     overflow-y: auto;
@@ -43,12 +50,9 @@
     cursor: pointer;
 }
 
-.geoapify-autocomplete-items div:hover {
-    background-color: rgba(0, 0, 0, 0.1);
-}
-
+.geoapify-autocomplete-items div:hover,
 .geoapify-autocomplete-items .active {
-    background-color: rgba(0, 0, 0, 0.1);
+    background-color: light-dark(rgb(0 0 0 / 10%), var(--surface-active-color));
 }
 
 .geoapify-autocomplete-item {
@@ -63,7 +67,7 @@
     justify-content: center;
     width: 40px;
     height: 24px;
-    color: #aaa;
+    color: light-dark(#aaa, var(--icon-muted-color));
     flex: 0 0 40px;
 }
 
@@ -81,7 +85,7 @@
     height: 100%;
     display: none;
     align-items: center;
-    color: rgba(0, 0, 0, 0.4);
+    color: light-dark(rgb(0 0 0 / 40%), var(--icon-muted-color));
     cursor: pointer;
 }
 
@@ -90,11 +94,11 @@
 }
 
 .geoapify-close-button:hover {
-    color: rgba(0, 0, 0, 0.6);
+    color: light-dark(rgb(0 0 0 / 60%), var(--muted-text-color));
 }
 
 .geoapify-autocomplete-items .main-part .non-verified {
-    color:  #ff4848;
+    color: light-dark(#ff4848, var(--error-text-color));
 }
 
 .geoapify-geocoder-autocomplete-container {
@@ -108,5 +112,5 @@
 .geoapify-autocomplete-items .secondary-part {
     margin-left: 10px;
     font-size: small;
-    color: rgba(0, 0, 0, 0.6);
+    color: light-dark(rgb(0 0 0 / 60%), var(--muted-text-color));
 }

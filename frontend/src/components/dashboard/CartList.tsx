@@ -1,10 +1,34 @@
 import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { joinCart } from '../../services/cart';
 import { Link } from "react-router";
 // @ts-ignore
 import theme from "../../styles/theme.module.css";
+import '../../styles/cartlist.css';
+
+function formatTimeLeft(
+  minutes: number,
+  deadline?: string,
+): string {
+  if (minutes > 7 * 1440 && deadline) {
+    const date = new Date(deadline);
+    if (!Number.isNaN(date.getTime())) {
+      return `Closes ${date.toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })}`;
+    }
+  }
+  if (minutes >= 1440) {
+    return `${Math.floor(minutes / 1440)}d left`;
+  }
+  if (minutes >= 60) {
+    return `${Math.floor(minutes / 60)}h left`;
+  }
+  return minutes > 0 ? `${Math.ceil(minutes)}m left` : "Expired";
+}
 
 function formatTimeDiff(minutes: number): string {
   if (!Number.isFinite(minutes)) return "Deadline unavailable";
@@ -44,7 +68,7 @@ export function CartList({
   const [saving, setSaving] = useState(false);
   const [joinedCarts, setJoinedCarts] = useState<Set<React.Key>>(() => new Set());
 
-  async function submitJoin(event: FormEvent<HTMLFormElement>) {
+  async function submitJoin(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedCart || saving) return;
     setSaving(true);
@@ -85,7 +109,7 @@ export function CartList({
             )}
           </div>
           <div className="timer-pill" style={nearDeadline ? {color: "var(--warning-text-color)"} : undefined}>
-            {formatTimeDiff(cartDetails.timeLeft)}
+            {formatTimeLeft(cartDetails.timeLeft, cartDetails.deadline)}
           </div>
         </div>
         <div className="details-row">
@@ -106,8 +130,14 @@ export function CartList({
         </div>
         <div className="status-cell">
           <div className="status-row">
-            <div>${cartDetails.curr} of ${cartDetails.threshold} target</div>
-            <div style={{color: "var(--warning-text-color)", fontWeight: 700}}>${amountNeeded} needed</div>
+            <div>${
+                Number.isInteger(cartDetails.curr) ? cartDetails.curr : cartDetails.curr.toFixed(2)
+              } of ${
+                Number.isInteger(cartDetails.threshold) ? cartDetails.threshold : cartDetails.threshold.toFixed(2)
+              } target</div>
+            <div style={{color: "var(--warning-text-color)", fontWeight: 700}}>${
+              Number.isInteger(amountNeeded) ? amountNeeded : amountNeeded.toFixed(2)
+            } needed</div>
           </div>
           <div
             className="progress-track"

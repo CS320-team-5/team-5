@@ -1,8 +1,4 @@
 ﻿.public-profile {
-  --profile-bg: #f5f6fb;
-  color: #142239;
-  background: var(--profile-bg);
-  min-height: 100vh;
   padding: 8px clamp(16px, 3.4vw, 48px) 26px;
 }
 
@@ -14,7 +10,7 @@
 .public-profile #logo-title { font-size: 19px; }
 .public-profile #left-banner-part svg { width: 20px; }
 .public-profile .banner-button, .public-profile .account-pill { font-size: 13px; }
-.public-profile .account-initials { width: 27px; height: 27px; background: #9cebd3; }
+.public-profile .account-initials { width: 27px; height: 27px; background: light-dark(#9cebd3, var(--user-account-color)); }
 
 .public-profile .profile-content,
 .public-profile .profile-footer {
@@ -26,6 +22,8 @@
 .public-profile .profile-identity { gap: 12px; }
 .public-profile .profile-avatar { width: 48px; height: 48px; font-size: 22px; }
 .public-profile .profile-identity h1 { font-size: 21px; margin-bottom: 4px; }
+.public-profile .profile-verified-badge { flex-basis: 17px; width: 17px; height: 17px; }
+.public-profile .profile-verified-badge svg { width: 11px; height: 11px; }
 .public-profile .profile-overview { font-size: 11px; }
 .public-profile .profile-overview p { font-size: 9px; }
 .public-profile .profile-content h2 { font-size: 13px; }
@@ -49,7 +47,7 @@
 .public-profile .profile-rating strong { font-size: 29px; }
 .public-profile .profile-callout { margin-top: 10px; font-size: 10px; padding: 8px 10px; }
 .public-profile .profile-review-bars { margin-block: 0; gap: 5px; }
-.public-profile .profile-review-bars li { gap: 6px; font-size: 9px; color: #526480; }
+.public-profile .profile-review-bars li { gap: 6px; font-size: 9px; color: var(--profile-muted); }
 .public-profile .profile-footer { display: flex; justify-content: space-between; gap: 12px; font-size: 9px; padding-top: 20px; }
 .public-profile .profile-footer small { font-size: inherit; }
 
@@ -80,11 +78,11 @@
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background: #faf4e7;
-  color: #946000;
+  background: var(--profile-cream);
+  color: var(--profile-rating);
 }
 .profile-review-option input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.profile-review-option:has(input:focus-visible) { outline: 2px solid #008976; outline-offset: 2px; }
+.profile-review-option:has(input:focus-visible) { outline: 2px solid var(--profile-green); outline-offset: 2px; }
 .profile-review-options small { margin-inline-start: 2px; }
 .profile-review-label { display: block; }
 .profile-leave-review textarea {
@@ -92,28 +90,28 @@
   width: 100%;
   min-height: 74px;
   resize: vertical;
-  border: 1px solid #dbe4ef;
+  border: 1px solid light-dark(#dbe4ef, var(--control-border-color));
   border-radius: 7px;
   padding: 10px;
-  background: #fff;
+  background: light-dark(white, var(--field-color));
   color: inherit;
   font: inherit;
   font-size: 11px;
 }
-.profile-leave-review textarea::placeholder { color: #526480; }
-.profile-leave-review textarea:focus-visible { outline: 2px solid #008976; outline-offset: 1px; }
+.profile-leave-review textarea::placeholder { color: var(--profile-muted); }
+.profile-leave-review textarea:focus-visible { outline: 2px solid var(--profile-green); outline-offset: 1px; }
 .profile-review-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; }
 .profile-review-actions button {
   border: 0;
   border-radius: 7px;
   padding: 8px 13px;
-  background: #007e6b;
-  color: #fff;
+  background: var(--profile-action);
+  color: var(--on-brand-color);
   font: inherit;
   font-size: 10px;
   font-weight: 650;
 }
-.profile-review-actions button:disabled { background: #426e67; }
+.profile-review-actions button:disabled { background: light-dark(#426e67, var(--brand-fill-disabled)); }
 
 .profile-community-reviews > p { margin: 10px 0 0; font-size: 11px; }
 .profile-review-list { list-style: none; margin: 12px 0 0; padding: 0; }
@@ -121,7 +119,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  border-top: 1px solid #e8eef4;
+  border-top: 1px solid light-dark(#e8eef4, var(--divider-color));
   padding-block: 12px;
 }
 .profile-review-avatar {
@@ -130,8 +128,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #dbf3ed;
-  color: #146658;
+  background: light-dark(#dbf3ed, var(--brand-subtle-color));
+  color: light-dark(#146658, var(--secondary-green));
   font-size: 10px;
   font-weight: 700;
 }
@@ -144,9 +142,9 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px solid #dbe4ef;
+  border: 1px solid light-dark(#dbe4ef, var(--control-border-color));
   border-radius: 6px;
-  background: #f5f6fb;
+  background: var(--profile-bg);
   color: inherit;
 }
 .profile-review-pagination button:disabled { opacity: .5; }

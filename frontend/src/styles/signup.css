@@ -294,6 +294,10 @@
   box-shadow: 0 0 0 3px var(--caution-ring-color);
 }
 
+.signup-page .auth-action-links a:not(.create-account-button) {
+  color: light-dark(LinkText, var(--auth-accent-color));
+}
+
 .signup-page .auth-action-links {
   display: flex;
   flex-direction: column;
