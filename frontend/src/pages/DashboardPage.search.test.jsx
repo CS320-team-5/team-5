@@ -34,6 +34,7 @@ const originalGeolocation = Object.getOwnPropertyDescriptor(
 )
 beforeEach(() => {
   vi.resetAllMocks()
+  mockLocation()
   getProfileRatingCounts.mockResolvedValue([0, 0, 0, 0, 0])
   const deadline = new Date(Date.now() + 86_400_000).toISOString()
   getActiveCart.mockResolvedValue([
@@ -202,74 +203,85 @@ test.each([
   expect(displayedTitles()).toEqual(expected)
 })
 
-test('filters carts by pickup location', async () => {
+test('filters by owner rating and includes unrated owners under Any', async () => {
   prepareDiscoveryCarts()
   const user = userEvent.setup()
   await openDashboard()
-  await user.click(screen.getByRole('button', { name: 'Filters' }))
-  await user.type(
-    screen.getByLabelText('Pickup location'),
-    'LIBRARY',
-  )
-  expect(displayedTitles()).toEqual(['Weekend groceries'])
-})
 
-test('filters by owner rating and keeps unrated owners under Any', async () => {
-  prepareDiscoveryCarts()
-  const user = userEvent.setup()
-  await openDashboard()
   await user.click(screen.getByRole('button', { name: 'Filters' }))
-  await user.click(screen.getByRole('radio', { name: '4+' }))
+
+  const rating = screen.getByRole('slider', {
+    name: 'Minimum owner rating',
+  })
+
+  fireEvent.change(rating, { target: { value: '4' } })
   expect(displayedTitles()).toEqual([
     'Weekend groceries',
     'Evening dinner',
   ])
-  await user.click(screen.getByRole('radio', { name: '4.8+' }))
+
+  fireEvent.change(rating, { target: { value: '4.8' } })
   expect(displayedTitles()).toEqual(['Evening dinner'])
-  await user.click(screen.getByRole('radio', { name: 'Any' }))
+
+  fireEvent.change(rating, { target: { value: '0' } })
   expect(displayedTitles()).toHaveLength(3)
 })
 
-test('combines filters and clears them along with sorting', async () => {
+test('combines search and filters and clears them along with sorting', async () => {
   prepareDiscoveryCarts()
   const user = userEvent.setup()
   await openDashboard()
+
   await user.click(screen.getByRole('button', { name: '#target' }))
+  await user.type(screen.getByLabelText(/search by/i), 'reusable bags')
   await user.click(screen.getByRole('button', { name: 'Filters' }))
-  await user.type(screen.getByLabelText('Pickup location'), 'library')
-  await user.click(screen.getByRole('radio', { name: '4.8+' }))
+
+  fireEvent.change(
+    screen.getByRole('slider', { name: 'Minimum owner rating' }),
+    { target: { value: '4.8' } },
+  )
+
   await user.selectOptions(screen.getByLabelText('Sort by'), 'rating')
   expect(displayedTitles()).toEqual([])
+
   await user.click(
     screen.getByRole('button', { name: 'Clear filters' }),
   )
+
   expect(displayedTitles()).toHaveLength(3)
-  expect(screen.getByLabelText('Pickup location').value).toBe('')
-  expect(screen.getByRole('radio', { name: 'Any' }).checked).toBe(true)
+  expect(screen.getByLabelText(/search by/i).value).toBe('')
+  expect(
+    screen.getByRole('slider', {
+      name: 'Minimum owner rating',
+    }).value,
+  ).toBe('0')
   expect(screen.getByLabelText('Sort by').value).toBe('recommended')
 })
 
-test('requests location on click and supports nearest sorting and distance limits', async () => {
+test('uses current location automatically and supports distance filtering', async () => {
   prepareDiscoveryCarts()
   const getCurrentPosition = mockLocation()
   const user = userEvent.setup()
   await openDashboard()
-  expect(getCurrentPosition).not.toHaveBeenCalled()
-  await user.click(screen.getByRole('button', { name: 'Filters' }))
-  await user.click(
-    screen.getByRole('button', { name: 'Use my location' }),
-  )
+
   expect(getCurrentPosition).toHaveBeenCalledTimes(1)
+
   await user.selectOptions(screen.getByLabelText('Sort by'), 'nearest')
   expect(displayedTitles()).toEqual([
     'Weekend groceries',
     'Evening dinner',
     'Unrated cart',
   ])
+
+  await user.click(screen.getByRole('button', { name: 'Filters' }))
+  expect(screen.getByText('Current location')).toBeTruthy()
+  expect(screen.queryByLabelText('Pickup location')).toBeNull()
+
   await user.click(
     screen.getByRole('checkbox', { name: 'Limit pickup distance' }),
   )
   expect(displayedTitles()).toEqual(['Weekend groceries'])
+
   fireEvent.change(
     screen.getByRole('slider', { name: /Pickup distance/ }),
     { target: { value: '25' } },
@@ -278,25 +290,54 @@ test('requests location on click and supports nearest sorting and distance limit
     'Weekend groceries',
     'Evening dinner',
   ])
+
+  await user.click(
+    screen.getByRole('button', { name: 'Update location' }),
+  )
+  expect(getCurrentPosition).toHaveBeenCalledTimes(2)
+
   await user.click(
     screen.getByRole('button', { name: 'Clear filters' }),
   )
   expect(displayedTitles()).toHaveLength(3)
 })
 
-test('keeps carts available when location access is denied', async () => {
+test('keeps carts available when location is denied and allows retry', async () => {
   prepareDiscoveryCarts()
-  mockLocation(true)
+  const getCurrentPosition = mockLocation(true)
   const user = userEvent.setup()
   await openDashboard()
+
   await user.click(screen.getByRole('button', { name: 'Filters' }))
-  await user.click(
-    screen.getByRole('button', { name: 'Use my location' }),
-  )
+
   expect((await screen.findByRole('alert')).textContent)
     .toContain('Location access was denied')
+
   expect(displayedTitles()).toHaveLength(3)
   expect(
     screen.getByRole('option', { name: 'Nearest first' }).disabled,
   ).toBe(true)
+  expect(
+    screen.getByRole('checkbox', {
+      name: 'Limit pickup distance',
+    }).disabled,
+  ).toBe(true)
+
+  getCurrentPosition.mockImplementationOnce(success => {
+    success({
+      coords: {
+        latitude: 42.37,
+        longitude: -72.52,
+      },
+    })
+  })
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+  expect(getCurrentPosition).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByText('Current location')).toBeTruthy()
+  expect(
+    screen.getByRole('option', { name: 'Nearest first' }).disabled,
+  ).toBe(false)
 })
