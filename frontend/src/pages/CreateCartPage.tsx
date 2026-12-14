@@ -3,7 +3,7 @@ import '../styles/createcart.css';
 // @ts-ignore
 import theme from '../styles/theme.module.css';
 import Banner from '../components/Banner';
-import { useState, useRef, useEffect} from "react";
+import { useState, useRef, useEffect, useMemo} from "react";
 import { createCart, getActiveCart, toCard } from "../services/cart";
 import StoreTagSelector from "../components/StoreTagSelector";
 import { getStoreTags, type StoreTag } from "../services/store";
@@ -81,9 +81,6 @@ export function CreateCartPage() {
         return;
       }
       const storeid = Number(formData.get("store"));
-      const deadline = new Date(
-        String(formData.get("deadline-input") ?? "")
-      );
       const minimumamount = String(formData.get("target_min") ?? "");
       const startingAmount = String(formData.get("start_amount") ?? "");
       const notes = String(formData.get("notes-input") ?? "").trim();
@@ -97,6 +94,7 @@ export function CreateCartPage() {
         return;
       }
       if (
+        !deadline ||
         Number.isNaN(deadline.getTime()) ||
         deadline <= new Date()
       ) {
@@ -145,6 +143,7 @@ export function CreateCartPage() {
     };
   const [selectedStore, setSelectedStore] = useState<StoreTag | null>(null);
   const [maxParticipantCount, setMPC] = useState(2);
+  const [deadline, setDeadline] = useState<Date | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
@@ -153,10 +152,20 @@ export function CreateCartPage() {
   const [loadError, setLoadError] = useState<string | null>();
   const [cartLoading, setCartLoading] = useState<boolean>(false);
 
+  function handleSetDate(newDateString: string) {
+    const newDate = Date.parse(newDateString);
+    if (newDate < Date.now() + 3_600_000) {
+      setDeadline(null);
+      return;
+    }
+    // otherwise, update with new
+    setDeadline(new Date(newDate));
+  }
 
   useEffect(() => {
     const controller = new AbortController();
     async function loadCarts() {
+      setCartLoading(true);
       try {
         const [carts, storeTags] = await Promise.all([
           getActiveCart(controller.signal),
@@ -201,6 +210,45 @@ export function CreateCartPage() {
     void loadCarts();
     return () => controller.abort();
   }, []);
+
+  const filteredList = useMemo(
+    () => {
+      const filterList: CartDetails[] = [];
+      for (const cart of cartList) {
+        // 1. check store tag -- is it the same?
+        if (selectedStore?.storeid) {
+          if (!cart.storeId || selectedStore.storeid !== cart.storeId)
+            continue;
+        }
+
+        // 2. check deadline -- is it within 24 hours?
+        if (deadline) {
+          if (
+            !cart.deadline ||
+            Math.abs(deadline.getTime() - Date.parse(cart.deadline)) > 86_400_000
+          ) continue;
+        }
+
+        // 3. check selected location -- is it within 1.5 miles?
+        if (selectedLoc) {
+          if (
+            !cart.pickupLatitude || !cart.pickupLongitude
+          ) continue;
+          const dist = Math.sqrt(
+            Math.pow(cart.pickupLatitude - selectedLoc.lat, 2) +
+            Math.pow(cart.pickupLongitude - selectedLoc.lon, 2)
+          );
+          if (dist > 1.50) continue;
+        }
+
+        // if none of those triggered, add to filteredList
+        filterList.push(cart);
+      }
+
+      return filterList;
+    },
+    [selectedStore, selectedLoc, deadline, cartList]
+  );
 
     return (
     <main id="create-cart-page">
@@ -303,8 +351,13 @@ export function CreateCartPage() {
                 <label htmlFor="deadline-input" className="form-text">5. Deadline<span className="reqStar">*</span></label>
                 <input
                   type="datetime-local" id="deadline-input" name="deadline-input"
-                  required
+                  required onChange={(e) => handleSetDate(e.currentTarget.value)}
                 />
+                {
+                  deadline == null 
+                  ? <div role="alert">Please enter a valid deadline at least an hour in advance.</div>
+                  : <div role="status">Valid deadline!</div>
+                }
               </div>
               <div id="participation-section">
                 <label htmlFor="max-participant-count" className='form-text'>6. Max participant count (INCLUDING you)<span className="reqStar">*</span></label>
@@ -338,7 +391,7 @@ export function CreateCartPage() {
                   placeholder="e.g. Ordering one large pizza, will text when courier arrives"
                 />
               </div>{submitError && <p role="alert">{submitError}</p>}{submitSuccess && <p role="status">{submitSuccess}</p>}
-              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null}>
+              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null || deadline === null}>
                 {isSubmitting ? "Creating cart..." : "Create Cart"}
               </button>
             </form>
@@ -349,20 +402,32 @@ export function CreateCartPage() {
             <div className={theme["page-title"]}>Select a Cart</div>
             <div className={theme["info-text"]}>Alternatively, join an existing cart meeting your needs by simply filling out the form.</div>
           </div>
-          <div id="cart-list">
-            <CartList 
-              cartList={cartList} 
-              onJoined={(cartId, amount) => {
-                setCartList((current) =>
-                  current.map((cart) =>
-                    cart.id === cartId
-                      ? { ...cart, curr: cart.curr + amount }
-                      : cart,
-                  ),
-                );
-              }}
-            ></CartList>
-          </div>
+          {
+            cartLoading 
+            ? <div>Refreshing carts...</div> 
+            : cartList.length === 0 
+              ? <div>{loadError}</div>
+              : filteredList.length === 0
+                ? <div className='notice-text'>No carts match. Probably want to make your own.</div>
+                : 
+              <>
+                <div className='notice-text'>Carts: {filteredList.length}</div>
+                <div id="cart-list">
+                  <CartList 
+                    cartList={filteredList} 
+                    onJoined={(cartId, amount) => {
+                      setCartList((current) =>
+                        current.map((cart) =>
+                          cart.id === cartId
+                            ? { ...cart, curr: cart.curr + amount }
+                            : cart,
+                        ),
+                      );
+                    }}
+                  ></CartList>
+                </div>
+            </>
+          }
         </div>
       </div>
     </main>
