@@ -1,6 +1,6 @@
 import { type CartDetails } from '../../types/cart';
 import { UserRoundPlus } from "lucide-react";
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { joinCart } from '../../services/cart';
 import { Link } from "react-router";
 // @ts-ignore
@@ -68,7 +68,7 @@ export function CartList({
   const [saving, setSaving] = useState(false);
   const [joinedCarts, setJoinedCarts] = useState<Set<React.Key>>(() => new Set());
 
-  async function submitJoin(event: FormEvent<HTMLFormElement>) {
+  async function submitJoin(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedCart || saving) return;
     setSaving(true);
