@@ -180,11 +180,13 @@ export function CreateCartPage() {
           }
         }
         setCartList(
-          carts.map((cart) => ({
-            ...toCard(cart),
-            store: names.get(cart.storeid) ?? `Store ${cart.storeid}`,
-            owner: ownerNames.get(cart.owneruserid) ?? "Community member",
-          })),
+          carts
+            .filter(cart => cart.max_participant_count > cart.curr_participant_count)
+            .map((cart) => ({
+              ...toCard(cart),
+              store: names.get(cart.storeid) ?? `Store ${cart.storeid}`,
+              owner: ownerNames.get(cart.owneruserid) ?? "Community member",
+            })),
         );
       } catch (error) {
         if (!controller.signal.aborted) {
