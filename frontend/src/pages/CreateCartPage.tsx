@@ -3,16 +3,19 @@ import '../styles/createcart.css';
 // @ts-ignore
 import theme from '../styles/theme.module.css';
 import Banner from '../components/Banner';
-import { useState, useRef, useEffect} from "react";
-import { createCart } from "../services/cart";
+import { useState, useRef, useEffect, useMemo} from "react";
+import { createCart, getActiveCart, toCard } from "../services/cart";
 import StoreTagSelector from "../components/StoreTagSelector";
-import type { StoreTag } from "../services/store";
+import { getStoreTags, type StoreTag } from "../services/store";
 import { useAuth } from "../auth/AuthContext";
-import { getCurrentUser } from "../services/user";
-import { UserRoundGroup } from "lucide-react";
+import { getCurrentUser, getPublicUser } from "../services/user";
+import { UserRoundGroup, PiggyBank } from "lucide-react";
 import { GeoapifyGeocoderAutocomplete, GeoapifyContext } from "@geoapify/react-geocoder-autocomplete";
 // @ts-ignore
 import '../styles/geoapify.css';
+// for cart suggestions
+import { CartList } from '../components/dashboard/CartList';
+import { CartDetails } from '../types/cart';
 
 export function CreateCartPage() {
   const { session, status: authStatus } = useAuth();
@@ -78,9 +81,6 @@ export function CreateCartPage() {
         return;
       }
       const storeid = Number(formData.get("store"));
-      const deadline = new Date(
-        String(formData.get("deadline-input") ?? "")
-      );
       const minimumamount = String(formData.get("target_min") ?? "");
       const startingAmount = String(formData.get("start_amount") ?? "");
       const notes = String(formData.get("notes-input") ?? "").trim();
@@ -94,6 +94,7 @@ export function CreateCartPage() {
         return;
       }
       if (
+        !deadline ||
         Number.isNaN(deadline.getTime()) ||
         deadline <= new Date()
       ) {
@@ -142,35 +143,128 @@ export function CreateCartPage() {
     };
   const [selectedStore, setSelectedStore] = useState<StoreTag | null>(null);
   const [maxParticipantCount, setMPC] = useState(2);
+  const [deadline, setDeadline] = useState<Date | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [submitSuccess, setSubmitSuccess] = useState("");
+
+  const [cartList, setCartList] = useState<CartDetails[]>([]);
+  const [loadError, setLoadError] = useState<string | null>();
+  const [cartLoading, setCartLoading] = useState<boolean>(false);
+  const [wantNewCart, setWantNewCart] = useState(false);
+
+  function handleSetDate(newDateString: string) {
+    const newDate = Date.parse(newDateString);
+    if (newDate < Date.now() + 3_600_000) {
+      setDeadline(null);
+      return;
+    }
+    // otherwise, update with new
+    setDeadline(new Date(newDate));
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadCarts() {
+      setCartLoading(true);
+      try {
+        const [carts, storeTags] = await Promise.all([
+          getActiveCart(controller.signal),
+          getStoreTags(controller.signal)
+        ]);
+
+        if (controller.signal.aborted) return;
+        const names = new Map(
+          storeTags.map((tag) => [tag.storeid, tag.enterprisename]),
+        );
+        const ownerIds = [...new Set(carts.map((cart) => cart.owneruserid))];
+        const ownerResults = await Promise.allSettled(
+          ownerIds.map((id) => getPublicUser(id, controller.signal)),
+        );
+        if (controller.signal.aborted) return;
+        const ownerNames = new Map<number, string>();
+        for (const result of ownerResults) {
+          if (result.status === "fulfilled") {
+            const name = result.value.name?.trim();
+            if (name) ownerNames.set(result.value.userid, name);
+          }
+        }
+        setCartList(
+          carts
+            .filter(cart => cart.max_participant_count > cart.curr_participant_count)
+            .map((cart) => ({
+              ...toCard(cart),
+              store: names.get(cart.storeid) ?? `Store ${cart.storeid}`,
+              owner: ownerNames.get(cart.owneruserid) ?? "Community member",
+            })),
+        );
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setLoadError(
+            error instanceof Error ? error.message : "Could not load carts.",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setCartLoading(false);
+      }
+    }
+    void loadCarts();
+    return () => controller.abort();
+  }, []);
+
+  const filteredList = useMemo(
+    () => {
+      const filterList: CartDetails[] = [];
+      for (const cart of cartList) {
+        // 1. check store tag -- is it the same?
+        if (selectedStore?.storeid) {
+          if (!cart.storeId || selectedStore.storeid !== cart.storeId)
+            continue;
+        }
+
+        // 2. check deadline -- is it within 24 hours?
+        if (deadline) {
+          if (
+            !cart.deadline ||
+            Math.abs(deadline.getTime() - Date.parse(cart.deadline)) > 86_400_000
+          ) continue;
+        }
+
+        // 3. check selected location -- is it within 1.5 miles?
+        if (selectedLoc) {
+          if (
+            !cart.pickupLatitude || !cart.pickupLongitude
+          ) continue;
+          const dist = Math.sqrt(
+            Math.pow(cart.pickupLatitude - selectedLoc.lat, 2) +
+            Math.pow(cart.pickupLongitude - selectedLoc.lon, 2)
+          );
+          if (dist > 1.50) continue;
+        }
+
+        // if none of those triggered, add to filteredList
+        filterList.push(cart);
+      }
+
+      return filterList;
+    },
+    [selectedStore, selectedLoc, deadline, cartList]
+  );
+
     return (
     <main id="create-cart-page">
       <Banner />
       <br /><br />
-      <div id="form-section">
-        <div id="form-container">
-          <div id="start-cart-header">
+      <div id="form-body">
+        <div className="pane-container">
+          <div className="create-select-header">
             <div className={theme["page-title"]}>Start a Cart</div>
             <div className={theme["info-text"]}>Set up a shared order so others can add to your cart.</div>
           </div>
           <div>
             <form action="" method="get" id="cart-form" onSubmit={handleFormSubmit}>
-              <div className='form-text'>
-                <label htmlFor="cart-name">1. Cart Name</label>
-                  <input
-                    type="text"
-                    id="cart-name-input"
-                    name="cart-name"
-                    maxLength={20}
-                    placeholder="Enter a name for the cart (ex: Late Night Taco Bell)"
-                    className={theme["info-text"]}
-                    required
-                  />
-              </div>
               <div className="form-text">
-                <label htmlFor="cart-title">Cart Title</label>
+                <label htmlFor="cart-title">1. Cart Title<span className="reqStar">*</span></label>
                 <input
                   id="cart-title"
                   name="title"
@@ -196,7 +290,7 @@ export function CreateCartPage() {
                 3. Order Minimum & Your Share
                 <div id="price-container">
                   <div className={theme["small-text"]}>
-                    <label htmlFor="threshold">Target Minimum</label>
+                    <label htmlFor="threshold">Target Minimum<span className="reqStar">*</span></label>
                     <div className="general-container">
                       <span className="price-text">$</span>
                       <input
@@ -208,7 +302,7 @@ export function CreateCartPage() {
                     </div>
                   </div>
                   <div className={theme["small-text"]} style={{"gap": 4}}>
-                    <label htmlFor="start_amount">What you're spending</label>
+                    <label htmlFor="start_amount">What you're spending<span className="reqStar">*</span></label>
                     <div className="general-container">
                       <span className="price-text">$</span>
                       <input
@@ -221,7 +315,7 @@ export function CreateCartPage() {
                   </div>
                 </div>
                 <div className="notice-section">
-                  <span><img src="/piggy_bank.svg" /></span>
+                  <span><PiggyBank /></span>
                   <div className={theme["info-text"]}>
                     Future cart participants need to add <span className="notice-text">${Math.max(0,Number(priceValues.targetMin) - Number(priceValues.initValue)).toFixed(2)}</span> to reach minimum
                   </div>
@@ -229,7 +323,7 @@ export function CreateCartPage() {
               </div>
               <div id="location-section">
                 <label htmlFor="location-input" className="form-text">
-                  4. Pickup Location (Common Spot)
+                  4. Pickup Location (Common Spot)<span className="reqStar">*</span>
                 </label>
                 <div>
                   <GeoapifyContext apiKey={apiKey}>
@@ -255,14 +349,19 @@ export function CreateCartPage() {
                   </div>
               </div>
               <div id="deadline-section">
-                <label htmlFor="deadline-input" className="form-text">5. Deadline</label>
+                <label htmlFor="deadline-input" className="form-text">5. Deadline<span className="reqStar">*</span></label>
                 <input
                   type="datetime-local" id="deadline-input" name="deadline-input"
-                  required
+                  required onChange={(e) => handleSetDate(e.currentTarget.value)}
                 />
+                {
+                  deadline == null 
+                  ? <div role="alert">Please enter a valid deadline at least an hour in advance.</div>
+                  : <div role="status">Valid deadline!</div>
+                }
               </div>
               <div id="participation-section">
-                <label htmlFor="max-participant-count" className='form-text'>6. Max participant count (including you): {maxParticipantCount}</label>
+                <label htmlFor="max-participant-count" className='form-text'>6. Max participant count (INCLUDING you)<span className="reqStar">*</span></label>
                 <input
                   type="range" id="max-cart-input" name="max-participant-count" className={theme["info-text"]}
                   min={2} max={10} step={1} list="tick-marks" defaultValue={2}
@@ -283,7 +382,7 @@ export function CreateCartPage() {
               <div className="notice-section">
                 <span><UserRoundGroup/></span>
                 <div className={theme["info-text"]}>
-                  You're allowing at most <span className="notice-text">{maxParticipantCount-1}</span> other {maxParticipantCount-1 > 1 ? "people" : "person"} to contribute to the cart
+                  At most <span className="notice-text">{maxParticipantCount}</span> people (including you) can contribute to the cart
                 </div>
               </div>
               <div id="notes-section">
@@ -292,12 +391,66 @@ export function CreateCartPage() {
                   type="text" id="notes-input" name="notes-input" maxLength={500} className={theme["info-text"]}
                   placeholder="e.g. Ordering one large pizza, will text when courier arrives"
                 />
-              </div>{submitError && <p role="alert">{submitError}</p>}{submitSuccess && <p role="status">{submitSuccess}</p>}
-              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null}>
+              </div>
+              <div id="want-new-cart-checkbox" className={theme['info-text']}>
+                {
+                  filteredList.length > 0 ?
+                    <>
+                      <input 
+                        type="checkbox" id="want-new-cart" 
+                        name="want-new-cart" checked={wantNewCart} 
+                        onChange={() => setWantNewCart(!wantNewCart)}
+                      />
+                      <label htmlFor="want-new-cart">I have reviewed the available carts, but want to make my own.</label>
+                    </>
+                  :
+                    <>
+                      <input
+                        type="checkbox" id="want-new-cart"
+                        name="want-new-cart" checked disabled
+                      />
+                      <label htmlFor="want-new-cart">No carts matching.</label>
+                    </>
+                }
+              </div>
+              {submitError && <p role="alert">{submitError}</p>}{submitSuccess && <p role="status">{submitSuccess}</p>}
+              <button id="submitBtn" type="submit" disabled={isSubmitting || titleLoading || selectedStore === null || deadline === null || (filteredList.length > 0 && !wantNewCart)}>
                 {isSubmitting ? "Creating cart..." : "Create Cart"}
               </button>
             </form>
           </div>
+        </div>
+        <div className="pane-container">
+          <div className="create-select-header">
+            <div className={theme["page-title"]}>Select a Cart</div>
+            <div className={theme["info-text"]}>Alternatively, join an existing cart meeting your needs by simply filling out the form.</div>
+          </div>
+          {
+            cartLoading 
+            ? <div>Refreshing carts...</div> 
+            : cartList.length === 0 
+              ? <div>{loadError}</div>
+              : filteredList.length === 0
+                ? <div className='notice-text'>No carts match. Probably want to make your own.</div>
+                : 
+              <>
+                <div className='notice-text'>Carts: {filteredList.length}</div>
+                <div id="cart-list">
+                  <CartList 
+                    cartList={filteredList} 
+                    onJoined={(cartId, amount) => {
+                      setCartList((current) =>
+                        current.map((cart) =>
+                          cart.id === cartId
+                            ? { ...cart, curr: cart.curr + amount }
+                            : cart,
+                        ),
+                      );
+                    }}
+                  ></CartList>
+                </div>
+            </>
+          }
         </div>
       </div>
     </main>

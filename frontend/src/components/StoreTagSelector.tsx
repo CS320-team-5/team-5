@@ -100,7 +100,7 @@ export default function StoreTagSelector({ value, onChange }: Props) {
 
   return (
     <div className="store-tag-selector">
-      <label htmlFor="store-input">1. Store or Service Tag</label>
+      <label htmlFor="store-input">2. Store or Service Tag<span className="reqStar">*</span></label>
       <input
         id="store-input"
         type="text"
