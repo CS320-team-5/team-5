@@ -7,7 +7,7 @@ from ..repositories.cart import insert_cart
 from ..repositories import cart as cart_repository
 from supabase import Client
 from ..models.cart import CartStatus
-from ..models.cart import CartUpdate
+from ..models.cart import CartUpdate, CartOwnershipTransfer
 from ..repositories.cart import has_other_participants
 from httpx import RequestError
 from postgrest.exceptions import APIError
@@ -184,6 +184,30 @@ def update_cart(
     if "deadline" in changes and body.deadline <= now:
         raise HTTPException(422, "The new deadline must be in the future")
 
+    if "title" in changes:
+        if len(changes) != 1:
+            raise HTTPException(422, "Cart name must be changed separately")
+        try:
+            rows = cart_repository.update_cart_title(
+                session.db, cart_id, changes["title"]
+            )
+        except (APIError, RequestError) as error:
+            _raise_database_error(error)
+        if not rows:
+            raise HTTPException(409, "Cart name could not be updated")
+        return Cart(**rows[0])
+
+    if set(changes) == {"minimumamount"}:
+        try:
+            rows = cart_repository.update_cart_minimum(
+                session.db, cart_id, str(changes["minimumamount"])
+            )
+        except (APIError, RequestError) as error:
+            _raise_database_error(error)
+        if not rows:
+            raise HTTPException(409, "Cart minimum could not be updated")
+        return Cart(**rows[0])
+
     try:
         others_joined = has_other_participants(session.db, cart)
     except (APIError, RequestError) as error:
@@ -214,6 +238,24 @@ def update_cart(
             "No updated cart returned",
         )
 
+    return Cart(**rows[0])
+
+def transfer_cart_ownership(
+    cart_id: int,
+    body: CartOwnershipTransfer,
+    session: AuthSession,
+) -> Cart:
+    try:
+        rows = cart_repository.transfer_cart_ownership(
+            session.db,
+            cart_id,
+            body.new_owner_userid,
+        )
+    except (APIError, RequestError) as error:
+        _raise_database_error(error)
+
+    if not rows:
+        raise HTTPException(409, "Cart ownership could not be transferred")
     return Cart(**rows[0])
 
 def delete_cart(

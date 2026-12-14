@@ -21,7 +21,7 @@ export function CreateCartPage() {
   const [titleLoading, setTitleLoading] = useState(true);
   const titleEdited = useRef(false);
   const [locResultsLoading, setLocResultsLoading] = useState(false);
-  const [selectedLoc, setSelectedLoc] = useState<{ name: string, lat: number, lon: number } | null>(null);
+  const [selectedLoc, setSelectedLoc] = useState<{ name: string, lat?: number, lon?: number } | null>(null);
 
   useEffect(() => {
     if (authStatus === "loading") return;
@@ -84,12 +84,14 @@ export function CreateCartPage() {
       const minimumamount = String(formData.get("target_min") ?? "");
       const startingAmount = String(formData.get("start_amount") ?? "");
       const notes = String(formData.get("notes-input") ?? "").trim();
+      const pickup = selectedLoc;
+      const location = pickup?.name.trim() ?? "";
 
       if (!Number.isInteger(storeid) || storeid <= 0) {
         setSubmitError("Please select a store.");
         return;
       }
-      if (!selectedLoc || selectedLoc.name.length > 255) {
+      if (!pickup || !location || location.length > 255) {
         setSubmitError("Enter a pickup location between 1 and 255 characters.");
         return;
       }
@@ -120,14 +122,14 @@ export function CreateCartPage() {
         const cart = await createCart({
           title,
           storeid,
-          location: selectedLoc.name,
+          location,
           deadline: deadline.toISOString(),
           minimumamount,
           owneramount: startingAmount,
           max_participant_count: maxParticipantCount,
           notes: notes || null,
-          pickup_latitude: Number(selectedLoc.lat.toFixed(6)),
-          pickup_longitude: Number(selectedLoc.lon.toFixed(6))
+          pickup_latitude: pickup.lat == null ? null : Number(pickup.lat.toFixed(6)),
+          pickup_longitude: pickup.lon == null ? null : Number(pickup.lon.toFixed(6))
         });
         setSubmitSuccess(`"${cart.title || title}" was created successfully.`);
       } catch (error) {
@@ -208,7 +210,7 @@ export function CreateCartPage() {
                     </div>
                   </div>
                   <div className={theme["small-text"]} style={{"gap": 4}}>
-                    <label htmlFor="start_amount">What you're spending</label>
+                    <label htmlFor="start_amount">Total collected</label>
                     <div className="general-container">
                       <span className="price-text">$</span>
                       <input
@@ -243,7 +245,10 @@ export function CreateCartPage() {
                         (place) =>
                           setSelectedLoc({ name: place.properties.formatted, lat: place.properties.lat, lon: place.properties.lon })
                       }
-                      onUserInput={() => setSelectedLoc(null)}
+                      onUserInput={(input) => {
+                        const name = input.trim();
+                        setSelectedLoc(name ? { name } : null);
+                      }}
                     >
                     </GeoapifyGeocoderAutocomplete>
                   </GeoapifyContext>

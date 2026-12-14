@@ -15,3 +15,20 @@ def test_delete_future_cart(full_cart, session):
     session.db.rpc.assert_called_once_with(
         "delete_or_cancel_cart", {"p_cartid": full_cart.cartid}
     )
+
+
+def test_transfer_cart_ownership_route(authenticated_client, full_cart, monkeypatch):
+    transferred = full_cart.model_copy(update={"owneruserid": 8})
+    monkeypatch.setattr(
+        cart_module.cart_service,
+        "transfer_cart_ownership",
+        lambda cart_id, body, session: transferred,
+    )
+
+    response = authenticated_client.patch(
+        "/api/cart/1/owner",
+        json={"new_owner_userid": 8},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["owneruserid"] == 8

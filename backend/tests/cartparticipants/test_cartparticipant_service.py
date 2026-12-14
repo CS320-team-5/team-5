@@ -117,3 +117,23 @@ def test_leave_cart_without_result_returns_502(user_session, mock_repository):
     with pytest.raises(HTTPException) as error:
         participant_service.leave_cart(1, user_session)
     assert error.value.status_code == 502
+
+
+def test_kick_participant_succeeds(user_session, mock_repository):
+    mock_repository.kick_participant.return_value = {
+        "cartid": 1, "userid": 2, "status": "Inactive"
+    }
+
+    assert participant_service.kick_participant(1, 2, user_session) is None
+    mock_repository.kick_participant.assert_called_once_with(
+        db=user_session.db, cart_id=1, participant_user_id=2
+    )
+
+
+def test_kick_participant_without_result_returns_502(user_session, mock_repository):
+    mock_repository.kick_participant.return_value = None
+
+    with pytest.raises(HTTPException) as error:
+        participant_service.kick_participant(1, 2, user_session)
+
+    assert error.value.status_code == 502

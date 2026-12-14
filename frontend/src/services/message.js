@@ -36,6 +36,28 @@ export const updateMyContribution = (id, amount) =>
     body: JSON.stringify({ amountcontributed: amount }),
   })
 
+export const updateCartFields = (id, changes) =>
+  api(`/api/cart/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(changes),
+  }, 'Could not update the cart.')
+
+export const transferCartOwner = (id, newOwnerUserid) =>
+  api(`/api/cart/${id}/owner`, {
+    method: 'PATCH',
+    body: JSON.stringify({ new_owner_userid: Number(newOwnerUserid) }),
+  }, 'Could not transfer cart ownership.')
+
+export const leaveCart = (id) =>
+  api(`/api/cart/${id}/participants/me`, {
+    method: 'DELETE',
+  }, 'Could not leave the cart.')
+
+export const kickCartParticipant = (cartId, participantUserId) =>
+  api(`/api/cart/${cartId}/participants/${participantUserId}`, {
+    method: 'DELETE',
+  }, 'Could not remove this participant.')
+
 export const updateCartMessage = (id, text) =>
   api(`/api/message/${id}`, {
     method: 'PATCH',

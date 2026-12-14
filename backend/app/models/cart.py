@@ -70,6 +70,10 @@ class CartUpdate(BaseModel):
             raise ValueError("Pickup latitude and longitude must both be set or both be null")
         return self
 
+class CartOwnershipTransfer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    new_owner_userid: int = Field(gt=0)
+
 class Cart(CartBase):
     # Database rows may include columns that are outside the API response.
     model_config = ConfigDict(extra="ignore")

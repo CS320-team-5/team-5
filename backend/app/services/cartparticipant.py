@@ -137,3 +137,20 @@ def leave_cart(
             502,
             "Leave returned no participant",
         )
+
+
+def kick_participant(
+    cart_id: int,
+    participant_user_id: int,
+    session: AuthSession,
+) -> None:
+    try:
+        row = participant_repository.kick_participant(
+            db=session.db,
+            cart_id=cart_id,
+            participant_user_id=participant_user_id,
+        )
+    except (APIError, RequestError) as error:
+        _raise_database_error(error)
+    if row is None:
+        raise HTTPException(502, "Kick returned no participant")

@@ -3,7 +3,9 @@ from supabase import Client
 
 from ..database import get_supabase
 from ..dependencies.auth import AuthSession, get_auth_session
-from ..models.cart import Cart, CartCreate, CartStatus, CartUpdate
+from ..models.cart import (
+    Cart, CartCreate, CartOwnershipTransfer, CartStatus, CartUpdate,
+)
 from ..services import cart as cart_service
 
 
@@ -55,6 +57,18 @@ def update_cart(
     session: AuthSession = Depends(get_auth_session),
 ):
     return cart_service.update_cart(
+        body=body,
+        cart_id=cart_id,
+        session=session,
+    )
+
+@router.patch("/{cart_id}/owner", response_model=Cart)
+def transfer_cart_ownership(
+    body: CartOwnershipTransfer,
+    cart_id: int = Path(gt=0),
+    session: AuthSession = Depends(get_auth_session),
+):
+    return cart_service.transfer_cart_ownership(
         body=body,
         cart_id=cart_id,
         session=session,

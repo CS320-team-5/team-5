@@ -164,12 +164,13 @@ test('a cart participant can confirm their own payment', async () => {
   }
   const mockFetch = vi.fn(async url => Response.json(responses[url]))
   vi.stubGlobal('fetch', mockFetch)
-  renderApp('/messages/3')
+  renderApp('/messages/3?view=details')
 
   const confirm = await screen.findByRole('button', { name: 'Confirm Payment' })
   expect(confirm.closest('li').textContent).toContain('Riley (You)')
   expect(screen.getAllByText('Pending')).toHaveLength(2)
-  expect(screen.queryByText(/\$(15\.50|20\.00)/)).toBeNull()
+  expect(screen.getByText('$35.50')).toBeTruthy()
+  expect(screen.queryByText('$20.00')).toBeNull()
 
   await user.click(confirm)
   expect(await screen.findByText('Paid')).toBeTruthy()
