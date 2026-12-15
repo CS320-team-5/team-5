@@ -1,19 +1,25 @@
 import { useEffect, useState, useRef, useLayoutEffect } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { MapPin, Pencil, Send } from 'lucide-react'
+import { Check, ChevronDown, LogOut, MapPin, Pencil, Send, Trash2, XCircle } from 'lucide-react'
+import { GeoapifyGeocoderAutocomplete, GeoapifyContext } from '@geoapify/react-geocoder-autocomplete'
 import {
   confirmCartPayment, getCartMembers, getMyMessageCarts, getMyProfile, getPublicUser,
   sendCartMessage, updateMyContribution, updateCartMessage, deleteCartMessage,
   getCartMessagePage, leaveCart, updateCartFields, transferCartOwner,
-  kickCartParticipant,} from '../services/message'
+  kickCartParticipant, cancelCart, deleteCart, updateCartDetails,
+} from '../services/message'
 import { createStoreTag, getStoreTags } from '../services/store'
 import {compareMessages, messageCursor, readMessageWindow,} from '../services/messageWindow'
 import '../styles/dashboard.css'
 import '../styles/messaging.css'
+import '../styles/geoapify.css'
 import Banner from '../components/Banner'
+import CartActionDialog from '../components/CartActionDialog'
 
 const initialsFor = (name) => (name || '?').split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase()
 const formatTime = (timestamp) => new Date(timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const formatCurrency = amount => Number(amount || 0).toLocaleString(undefined, { style: 'currency', currency: 'USD' })
+const geoapifyApiKey = import.meta.env.VITE_GEOAPIFY_KEY
 const formatDeadline = (timestamp) => new Date(timestamp).toLocaleString([], {
   month: 'short',
   day: 'numeric',
@@ -67,6 +73,7 @@ function MessagingPage() {
   const [error, setError] = useState('')
   const [chatError, setChatError] = useState('')
   const messageList = useRef(null)
+  const manageCartRef = useRef(null)
   const wasNearBottom = useRef(true)
   const scrollAfterSend = useRef(false)
   const previousVisibleMessages = useRef({ cartId: null, ids: new Set() })
@@ -89,6 +96,9 @@ function MessagingPage() {
   )
   const canChangeStore = isCartOwner && isOpen(cart) &&
     currentRoster !== null && !hasOtherParticipants
+  const activeParticipantCount = members.filter(member => member.status === 'Active').length
+  const maxParticipants = Number(cart?.max_participant_count) || 2
+  const availableParticipantSpots = Math.max(0, maxParticipants - activeParticipantCount)
   const ownContribution = members.find(member => member.userid === profile?.userid)
   const draft = drafts[selectedId] ?? ''
   const messages = messagesByCart[selectedId] ?? []
@@ -96,11 +106,13 @@ function MessagingPage() {
   const canSend = canMessage(cart)
   const percentage = cart?.minimumamount ? Math.round(Number(cart.currentamount) / Number(cart.minimumamount) * 100) : 0
   const [contribution, setContribution] = useState('')
+  const [editingContributionCartId, setEditingContributionCartId] = useState(null)
   const [savingContributions, setSavingContributions] = useState([])
   const [contributionResults, setContributionResults] = useState({})
   const [editingCartField, setEditingCartField] = useState(null)
   const [editingCartId, setEditingCartId] = useState(null)
   const [cartFieldDraft, setCartFieldDraft] = useState('')
+  const [pickupLocationDraft, setPickupLocationDraft] = useState({ name: '', lat: null, lon: null })
   const [savingCartField, setSavingCartField] = useState(false)
   const [cartFieldResult, setCartFieldResult] = useState({})
   const [storeTags, setStoreTags] = useState([])
@@ -109,8 +121,10 @@ function MessagingPage() {
   const [newStoreTagName, setNewStoreTagName] = useState('')
   const [leavingCarts, setLeavingCarts] = useState([])
   const [leaveResults, setLeaveResults] = useState({})
-  const [kickingParticipants, setKickingParticipants] = useState([])
   const [kickResults, setKickResults] = useState({})
+  const [actionDialog, setActionDialog] = useState(null)
+  const [cartActionBusy, setCartActionBusy] = useState(false)
+  const [manageCartOpen, setManageCartOpen] = useState(false)
   const savingContribution = savingContributions.includes(selectedId)
   const leavingCart = leavingCarts.includes(selectedId)
   const leaveError = leaveResults[selectedId]?.error ?? ''
@@ -122,9 +136,31 @@ function MessagingPage() {
       member.userid === profile?.userid &&
       member.status === 'Active'
   )
+  const canLeaveCart = Boolean(myParticipant && isOpen(cart))
+  const canDeleteCart = Boolean(isCartOwner && isOpen(cart))
+  const canCancelCart = Boolean(isCartOwner && ['Active', 'Closed'].includes(cart?.status))
+  const canCompleteCart = Boolean(isCartOwner && ['Active', 'Closed'].includes(cart?.status))
+  useEffect(() => {
+    if (!manageCartOpen) return
+    const dismissOutside = event => {
+      if (!manageCartRef.current?.contains(event.target)) setManageCartOpen(false)
+    }
+    const dismissEscape = event => {
+      if (event.key === 'Escape') setManageCartOpen(false)
+    }
+    document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('keydown', dismissEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('keydown', dismissEscape)
+    }
+  }, [manageCartOpen])
   useEffect(() => {
     setContribution(myParticipant ? String(myParticipant.amountcontributed) : '')
   }, [selectedId, myParticipant?.amountcontributed])
+  useEffect(() => {
+    setEditingContributionCartId(null)
+  }, [selectedId])
   useEffect(() => {
     let active = true
     Promise.all([getMyProfile(), getMyMessageCarts()]).then(([user, result]) => {
@@ -315,6 +351,7 @@ function MessagingPage() {
             ),
           }
         : previous)
+      setEditingContributionCartId(current => current === targetCartId ? null : current)
       try {
         const requestId = ++cartRequestId.current
         const updatedCarts = await getMyMessageCarts()
@@ -335,57 +372,32 @@ function MessagingPage() {
       setSavingContributions(previous => previous.filter(id => id !== targetCartId))
     }
   }
+
+  function cancelContributionEdit() {
+    setContribution(myParticipant ? String(myParticipant.amountcontributed) : '')
+    setContributionResults(previous => ({ ...previous, [selectedId]: {} }))
+    setEditingContributionCartId(null)
+  }
   function setDraft(text) { setDrafts(previous => ({ ...previous, [selectedId]: text })) }
 
   async function kickParticipant(member) {
     if (!cart || !isCartOwner || !isOpen(cart) || member.own) return
     const targetCartId = cart.cartid
-    if (!window.confirm(
-      `Kick ${member.name} from this cart? Their contribution will be removed from the total collected.`
-    )) return
-
-    setKickingParticipants(previous => [...new Set([...previous, member.id])])
-    setKickResults(previous => ({ ...previous, [targetCartId]: {} }))
-    try {
-      await kickCartParticipant(targetCartId, member.id)
-      participantMutationVersion.current[targetCartId] =
-        (participantMutationVersion.current[targetCartId] ?? 0) + 1
-      setRoster(previous => previous?.cartId === targetCartId
-        ? {
-            ...previous,
-            members: previous.members.filter(item => item.userid !== member.id),
-          }
-        : previous)
-      setKickResults(previous => ({
-        ...previous,
-        [targetCartId]: { success: `${member.name} was removed from the cart.` },
-      }))
-      try {
-        const requestId = ++cartRequestId.current
-        const updatedCarts = await getMyMessageCarts()
-        if (requestId === cartRequestId.current) setCarts(updatedCarts)
-      } catch {
-        setKickResults(previous => ({
-          ...previous,
-          [targetCartId]: {
-            error: 'Participant was removed, but the cart total could not refresh. Reload the page.',
-          },
-        }))
-      }
-    } catch (reason) {
-      setKickResults(previous => ({
-        ...previous,
-        [targetCartId]: { error: reason.message || 'Could not remove this participant.' },
-      }))
-    } finally {
-      setKickingParticipants(previous => previous.filter(id => id !== member.id))
-    }
+    setActionDialog({kind:'kick', cartId: targetCartId, member, title:`Remove ${member.name}?`, description:`${member.name}'s participation and contribution will be removed from this cart.`, confirmLabel:'Remove participant'})
   }
 
   function beginCartFieldEdit(field, value = '') {
+    if (savingCartField) return
     setEditingCartId(cart.cartid)
     setEditingCartField(field)
     setCartFieldDraft(value)
+    if (field === 'location') {
+      setPickupLocationDraft({
+        name: cart.location || '',
+        lat: cart.pickup_latitude == null ? null : Number(cart.pickup_latitude),
+        lon: cart.pickup_longitude == null ? null : Number(cart.pickup_longitude),
+      })
+    }
     setNewStoreTagName('')
     setCartFieldResult({})
   }
@@ -394,6 +406,7 @@ function MessagingPage() {
     setEditingCartField(null)
     setEditingCartId(null)
     setCartFieldDraft('')
+    setPickupLocationDraft({ name: '', lat: null, lon: null })
     setNewStoreTagName('')
     setCartFieldResult({})
   }
@@ -413,11 +426,36 @@ function MessagingPage() {
         setCartFieldResult({ cartId: targetCartId, error: 'Choose an active participant to transfer ownership to.' })
         return
       }
-      if (!window.confirm(`Transfer cart ownership to ${names[newOwner.userid] || `User ${newOwner.userid}`}?`)) return
+      setActionDialog({kind:'transfer', cartId:targetCartId, newOwner, title:'Transfer cart ownership?', description:`${names[newOwner.userid] || `User ${newOwner.userid}`} will become the owner and control cart management. You will remain a participant.`, confirmLabel:'Transfer ownership'})
+      return
     }
     if (field === 'store' && cartFieldDraft === 'other' &&
         !newStoreTagName.trim()) {
       setCartFieldResult({ cartId: targetCartId, error: 'Enter a name for the new store or service tag.' })
+      return
+    }
+    if (field === 'location' && !canChangeStore) {
+      setCartFieldResult({
+        cartId: targetCartId,
+        error: hasOtherParticipants
+          ? 'Pickup location is locked after another active participant joins.'
+          : 'Wait for the active participant list to load before changing pickup location.',
+      })
+      return
+    }
+    if (field === 'capacity') {
+      const capacity = Number(cartFieldDraft)
+      if (!Number.isInteger(capacity) || capacity < 2 || capacity > 10) {
+        setCartFieldResult({ cartId: targetCartId, error: 'Choose a capacity between 2 and 10 participants.' })
+        return
+      }
+      if (capacity < activeParticipantCount) {
+        setCartFieldResult({ cartId: targetCartId, error: `Capacity cannot be below the ${activeParticipantCount} active participants already in this cart.` })
+        return
+      }
+    }
+    if (field === 'location' && !pickupLocationDraft.name.trim()) {
+      setCartFieldResult({ cartId: targetCartId, error: 'Enter a pickup location.' })
       return
     }
 
@@ -438,7 +476,15 @@ function MessagingPage() {
           ])
         }
         updated = await updateCartFields(targetCartId, { storeid })
-        } else {
+      } else if (field === 'capacity') {
+        updated = await updateCartFields(targetCartId, { max_participant_count: Number(cartFieldDraft) })
+      } else if (field === 'location') {
+        updated = await updateCartFields(targetCartId, {
+          location: pickupLocationDraft.name.trim(),
+          pickup_latitude: pickupLocationDraft.lat,
+          pickup_longitude: pickupLocationDraft.lon,
+        })
+      } else {
           let changes
           if (field === 'title') {
             changes = { title: cartFieldDraft }
@@ -463,7 +509,30 @@ function MessagingPage() {
       setCarts(previous => previous.map(item =>
         item.cartid === targetCartId ? updated : item
       ))
-      cancelCartFieldEdit()
+      if (editingCartId === targetCartId) cancelCartFieldEdit()
+      if (field === 'capacity' || field === 'location') {
+        const cartListRequestId = ++cartRequestId.current
+        try {
+          const latest = await getMyMessageCarts()
+          if (cartListRequestId === cartRequestId.current) {
+            setCarts(latest.map(item => item.cartid === targetCartId ? { ...item, ...updated } : item))
+          }
+        } catch {
+          setCartFieldResult({ cartId: targetCartId, error: 'The change was saved, but cart details could not refresh.' })
+        }
+      }
+      if (field === 'capacity') {
+        const version = (participantMutationVersion.current[targetCartId] ?? 0) + 1
+        participantMutationVersion.current[targetCartId] = version
+        try {
+          const latestMembers = await getCartMembers(targetCartId)
+          if (participantMutationVersion.current[targetCartId] === version) {
+            setRoster({ cartId: targetCartId, members: latestMembers })
+          }
+        } catch {
+          setCartFieldResult({ cartId: targetCartId, error: 'Capacity was saved, but participant availability could not refresh.' })
+        }
+      }
     } catch (reason) {
       setCartFieldResult({
         cartId: targetCartId,
@@ -475,8 +544,7 @@ function MessagingPage() {
   }
 
   async function handleLeaveCart() {
-    if (!cart || leavingCart) return
-    if (!window.confirm('Leave this cart?')) return
+    if (!cart || leavingCart || !myParticipant || !isOpen(cart)) return
 
     const targetCartId = cart.cartid
     setLeavingCarts(previous => [...new Set([...previous, targetCartId])])
@@ -484,10 +552,20 @@ function MessagingPage() {
 
     try {
       await leaveCart(targetCartId)
-      const remainingCarts = await getMyMessageCarts()
-      setCarts(remainingCarts)
+      const requestId = ++cartRequestId.current
+      participantMutationVersion.current[targetCartId] = (participantMutationVersion.current[targetCartId] ?? 0) + 1
+      setCarts(previous => previous.filter(item => item.cartid !== targetCartId))
       setRoster(previous => previous?.cartId === targetCartId ? null : previous)
-      navigate('/messages')
+      try {
+        const remainingCarts = await getMyMessageCarts()
+        if (requestId === cartRequestId.current) {
+          setCarts(remainingCarts)
+          navigate(remainingCarts.length ? `/messages/${remainingCarts[0].cartid}?view=details` : '/messages')
+        }
+      } catch {
+        setLeaveResults(previous => ({...previous, [targetCartId]: {success:'You left the cart. The cart list could not refresh.'}}))
+        navigate('/messages')
+      }
     } catch (reason) {
       setLeaveResults(previous => ({
         ...previous,
@@ -496,6 +574,73 @@ function MessagingPage() {
     } finally {
       setLeavingCarts(previous => previous.filter(id => id !== targetCartId))
     }
+  }
+
+  async function confirmCartAction() {
+    if (!actionDialog || cartActionBusy) return
+    const action = actionDialog
+    setCartActionBusy(true)
+    if (action.kind === 'message') {
+      setActionDialog(null)
+      setCartActionBusy(false)
+      return changeMessage(action.message, null, true)
+    }
+    if (action.kind === 'leave') {
+      setActionDialog(null)
+      setCartActionBusy(false)
+      return handleLeaveCart()
+    }
+    let closedCart = null
+    try {
+      let updated
+      if (action.kind === 'kick') {
+        await kickCartParticipant(action.cartId, action.member.id)
+        participantMutationVersion.current[action.cartId] = (participantMutationVersion.current[action.cartId] ?? 0) + 1
+        setRoster(prev => prev?.cartId === action.cartId ? {...prev, members:prev.members.filter(m => m.userid !== action.member.id)} : prev)
+        setKickResults(prev => ({...prev, [action.cartId]:{success:`${action.member.name} was removed from the cart.`}}))
+      } else if (action.kind === 'transfer') {
+        updated = await transferCartOwner(action.cartId, action.newOwner.userid)
+      } else if (action.kind === 'delete') {
+        await deleteCart(action.cartId)
+        setCarts(prev => prev.filter(item => item.cartid !== action.cartId))
+      } else if (action.kind === 'cancel') {
+        updated = await cancelCart(action.cartId)
+      } else if (action.kind === 'complete') {
+        const current = carts.find(item => item.cartid === action.cartId)
+        if (!action.closedFirst && current?.status === 'Active' && isOpen(current)) {
+          closedCart = await updateCartDetails(action.cartId, { status: 'Closed' })
+          ++cartRequestId.current
+          setCarts(previous => previous.map(item => item.cartid === action.cartId ? closedCart : item))
+          // Keep the intermediate state visible if the second PATCH fails.
+        }
+        updated = await updateCartDetails(action.cartId, { status: 'Completed' })
+      } else {
+        throw new Error('Unknown cart action.')
+      }
+      const mutationRequestId = ++cartRequestId.current
+      if (updated) setCarts(prev => prev.map(item => item.cartid === action.cartId ? updated : item))
+      setActionDialog(null)
+      if (action.kind === 'delete') navigate('/messages')
+      try { const latest = await getMyMessageCarts(); if(mutationRequestId === cartRequestId.current) setCarts(latest) }
+      catch { setError('The action succeeded, but the cart list could not refresh.') }
+    } catch (reason) {
+      if (closedCart) {
+        // Completion failed after closing succeeded. Reconcile from the API,
+        // while retaining the known Closed response if refresh also fails.
+        const requestId = cartRequestId.current
+        try {
+          const latest = await getMyMessageCarts()
+          if (requestId === cartRequestId.current) {
+            setCarts(previous => latest.some(item => item.cartid === action.cartId)
+              ? latest
+              : previous.map(item => item.cartid === action.cartId ? closedCart : item))
+          }
+        } catch { /* The successful close response remains the local source of truth. */ }
+      }
+      setActionDialog(prev => ({...prev, error: closedCart
+        ? `The cart was closed but could not be completed: ${reason.message || 'Please try again.'}`
+        : reason.message || 'Could not complete this action.', ...(closedCart ? { closedFirst: true } : {})}))
+    } finally { setCartActionBusy(false) }
   }
 
   async function confirmPayment() {
@@ -579,7 +724,7 @@ function MessagingPage() {
     }))
     sendMessage(message.messagetext)
   }
-  async function changeMessage(message, text = null) {
+  async function changeMessage(message, text = null, confirmed = false) {
     const targetCartId = message.cartid
     if (
       !canSend ||
@@ -588,7 +733,10 @@ function MessagingPage() {
       messageMutations.current[targetCartId]
     ) return
     if (text !== null && !text.trim()) return
-    if (text === null && !window.confirm('Delete this message?')) return
+    if (text === null && !confirmed) {
+      setActionDialog({kind:'message', cartId:targetCartId, message, title:'Delete this message?', description:'This message will be permanently removed from the conversation.', confirmLabel:'Delete message'})
+      return
+    }
     messageMutations.current[targetCartId] = true
     messageVersions.current[targetCartId] =
       (messageVersions.current[targetCartId] ?? 0) + 1
@@ -782,7 +930,7 @@ function MessagingPage() {
 
             {!loadingCarts && closedCarts.length > 0 && (
               <details className="cart-list-group closed-cart-group">
-                <summary>Closed · {closedCarts.length}</summary>
+                <summary>Cart history · {closedCarts.length}</summary>
                 <ul>
                   {closedCarts.map(conversation => (
                     <li key={conversation.cartid}>
@@ -805,7 +953,7 @@ function MessagingPage() {
                           {conversation.location ||
                             'Pickup location not specified'}
                         </span>
-                        <span className="badge cart-status is-closed">
+                        <span className={`badge cart-status${isOpen(conversation) ? '' : ' is-closed'}`}>
                           {getCartStatus(conversation)}
                         </span>
                       </button>
@@ -828,7 +976,7 @@ function MessagingPage() {
                   <div className="cart-heading-badges">
                     <span className="badge group-badge">Cart #{cart.cartid}</span>
                     <span className="badge group-badge">{cart.owneruserid === profile?.userid ? 'Owned' : 'Joined'}</span>
-                    <span className={`badge cart-status${isOpen(cart) ? '' : ' is-closed'}`}>{isOpen(cart) ? 'Active' : 'Closed'}</span>
+                    <span className={`badge cart-status${isOpen(cart) ? '' : ' is-closed'}`}>{getCartStatus(cart)}</span>
                   </div>
                   <h2>{cartTitle}</h2>
                   <p><MapPin size={13} aria-hidden="true" /> {cart.location || 'Pickup location not specified'}</p>
@@ -837,15 +985,39 @@ function MessagingPage() {
                   <button type="button" className="join-button open-messages-button" onClick={() => navigate(`/messages/${cart.cartid}`)}>
                     Open messages <Send size={14} aria-hidden="true" />
                   </button>
-                  <button
-                    type="button"
-                    className="leave-cart-button"
-                    onClick={handleLeaveCart}
-                    disabled={leavingCart}
-                  >
-                    {leavingCart ? 'Leaving...' : 'Leave cart'}
-                  </button>
+                  {(canLeaveCart || canCompleteCart || canCancelCart || canDeleteCart) && <div className="cart-manage-wrap" ref={manageCartRef}>
+                    <button
+                      type="button"
+                      className="cart-manage-trigger"
+                      aria-haspopup="true"
+                      aria-expanded={manageCartOpen}
+                      aria-controls="cart-manage-menu"
+                      onClick={() => setManageCartOpen(open => !open)}
+                    >
+                      Manage Cart <ChevronDown size={15} aria-hidden="true" />
+                    </button>
+                    {manageCartOpen && <div className="cart-manage-menu" id="cart-manage-menu" role="menu" aria-label="Manage cart actions">
+                      {canCompleteCart && <button type="button" role="menuitem" className="cart-manage-item is-complete" disabled={cartActionBusy} onClick={() => {
+                        setManageCartOpen(false)
+                        setActionDialog({kind:'complete',cartId:cart.cartid,title:'Complete this cart?',description:isOpen(cart) ? 'Completing this cart disables further messaging and payment confirmation. We will close the cart first, then mark it completed. This action is final.' : 'Completing this cart disables further messaging and payment confirmation. This action is final.',confirmLabel:'Complete cart'})
+                      }}><Check size={16} aria-hidden="true" />Complete Cart</button>}
+                      {canCompleteCart && (canLeaveCart || canCancelCart || canDeleteCart) && <div className="cart-manage-divider" role="separator" />}
+                      {canLeaveCart && <button type="button" role="menuitem" className="cart-manage-item is-neutral" disabled={leavingCart} onClick={() => {
+                        setManageCartOpen(false)
+                        setActionDialog({kind:'leave',cartId:cart.cartid,title:'Leave this cart?',description:isCartOwner ? (hasOtherParticipants ? 'You will leave as owner. Ownership transfers to an active participant when possible; otherwise the cart may be canceled automatically.' : 'You will leave as owner. With no other participants, the cart may be canceled automatically.') : 'You will be removed as a participant, and your contribution will no longer count toward the cart total.',confirmLabel:'Leave cart'})
+                      }}><LogOut size={16} aria-hidden="true" />{leavingCart ? 'Leaving…' : 'Leave Cart'}</button>}
+                      {canCancelCart && <button type="button" role="menuitem" className="cart-manage-item is-danger" disabled={cartActionBusy} onClick={() => {
+                        setManageCartOpen(false)
+                        setActionDialog({kind:'cancel',cartId:cart.cartid,title:'Cancel this cart?',description:'Participants will no longer be able to continue this cart. The cart remains in history.',confirmLabel:'Cancel cart'})
+                      }}><XCircle size={16} aria-hidden="true" />Cancel Cart</button>}
+                      {canDeleteCart && <button type="button" role="menuitem" className="cart-manage-item is-danger" disabled={cartActionBusy} onClick={() => {
+                        setManageCartOpen(false)
+                        setActionDialog({kind:'delete',cartId:cart.cartid,title:'Delete this cart?',description:'If anyone else has ever participated, this action cancels the cart instead of permanently deleting it. A cart with messages cannot be permanently deleted.',confirmLabel:'Delete cart'})
+                      }}><Trash2 size={16} aria-hidden="true" />Delete Cart</button>}
+                    </div>}
+                  </div>}
                   {leaveError && <p className="leave-cart-error" role="alert">{leaveError}</p>}
+                  {leaveResults[cartId]?.success && <p role="status">{leaveResults[cartId].success}</p>}
                 </div>
               </section>
               <div className="cart-details">
@@ -1007,34 +1179,100 @@ function MessagingPage() {
                     <div className="progress-fill" style={{ width: `${Math.max(0, Math.min(percentage, 100))}%` }} />
                   </div>
                   {myParticipant && (
-                    <form className="contribution-form" onSubmit={saveContribution}>
-                      <label htmlFor="contribution-amount">Your contribution</label>
-                      <div className="contribution-controls">
-                        <input id="contribution-amount" type="number" min="0.01" max="99999999.99" step="0.01" required value={contribution}
-                          onBlur={() => {
-                            const amount = Number(contribution)
-                            if (contribution.trim() !== '' && Number.isFinite(amount) && amount >= 0) setContribution(amount.toFixed(2))
-                          }}
-                          onChange={event => {
-                            setContribution(event.target.value)
+                    <div className="contribution-form contribution-inline-editor">
+                      <small>Your contribution</small>
+                      {editingContributionCartId === selectedId ? <form onSubmit={saveContribution}>
+                        <div className="contribution-controls">
+                          <input id="contribution-amount" aria-label="Your contribution" type="number" min="0.01" max="99999999.99" step="0.01" required value={contribution}
+                            onBlur={() => {
+                              const amount = Number(contribution)
+                              if (contribution.trim() !== '' && Number.isFinite(amount) && amount >= 0) setContribution(amount.toFixed(2))
+                            }}
+                            onChange={event => {
+                              setContribution(event.target.value)
+                              setContributionResults(previous => ({ ...previous, [selectedId]: {} }))
+                            }}
+                            disabled={savingContribution || !isOpen(cart)}
+                          />
+                          <button className="join-button" type="submit" disabled={savingContribution || !isOpen(cart)}>
+                            {savingContribution ? 'Saving…' : 'Save'}
+                          </button>
+                          <button className="contribution-cancel-button" type="button" onClick={cancelContributionEdit} disabled={savingContribution}>
+                            Cancel
+                          </button>
+                        </div>
+                      </form> : <div className="cart-field-value">
+                        <strong>{formatCurrency(myParticipant.amountcontributed)}</strong>
+                        {isOpen(cart) && <button className="cart-edit-button" type="button" aria-label="Edit your contribution"
+                          disabled={savingContribution}
+                          onClick={() => {
+                            setContribution(String(myParticipant.amountcontributed))
                             setContributionResults(previous => ({ ...previous, [selectedId]: {} }))
-                          }}
-                          disabled={savingContribution || !isOpen(cart)}
-                        />
-                        <button className="join-button" type="submit" disabled={savingContribution || !isOpen(cart)}>
-                          {savingContribution ? 'Saving…' : 'Save contribution'}
-                        </button>
-                      </div>
+                            setEditingContributionCartId(selectedId)
+                          }}>
+                          <Pencil size={14} aria-hidden="true" />
+                        </button>}
+                      </div>}
                       {contributionError && <p role="alert">{contributionError}</p>}
                       {contributionSuccess && <p role="status">{contributionSuccess}</p>}
                       {!isOpen(cart) && <p>Contributions cannot be changed after the cart closes.</p>}
-                    </form>
+                    </div>
                   )}
                 </section>
                 <section className="cart-cell pickup-details" aria-labelledby="pickup-title">
                   <h2 id="pickup-title">Pickup &amp; timing</h2>
                   <div className="setup-grid pickup-grid">
-                    <div><small>Pickup location (common spot)</small><strong>{cart.location || 'Not specified'}</strong></div>
+                    <div className="editable-cart-field pickup-location-field">
+                      <small>Pickup location (common spot)</small>
+                      {editingCartId === cart.cartid && editingCartField === 'location' ? (
+                        <>
+                          <strong className="pickup-current-value">Current: {cart.location || 'Not specified'}</strong>
+                          <label className="pickup-location-search">
+                            Search pickup location
+                            <GeoapifyContext apiKey={geoapifyApiKey}>
+                              <GeoapifyGeocoderAutocomplete
+                                placeholder="Search for an address…"
+                                lang="en"
+                                limit={10}
+                                skipSelectionOnArrowKey
+                                placeSelect={place => {
+                                  if (!place?.properties?.formatted) return
+                                  setPickupLocationDraft({
+                                    name: place.properties.formatted,
+                                    lat: place.properties.lat == null ? null : Number(Number(place.properties.lat).toFixed(6)),
+                                    lon: place.properties.lon == null ? null : Number(Number(place.properties.lon).toFixed(6)),
+                                  })
+                                }}
+                                onUserInput={input => setPickupLocationDraft({
+                                  name: input,
+                                  lat: null,
+                                  lon: null,
+                                })}
+                              />
+                            </GeoapifyContext>
+                          </label>
+                          <div className="cart-edit-actions">
+                            <button type="button" onClick={saveCartField} disabled={savingCartField || !pickupLocationDraft.name.trim()}>
+                              {savingCartField ? 'Saving…' : 'Save'}
+                            </button>
+                            <button type="button" onClick={cancelCartFieldEdit} disabled={savingCartField}>Cancel</button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="cart-field-value">
+                          <strong>{cart.location || 'Not specified'}</strong>
+                          {isCartOwner && <button className="cart-edit-button" type="button" aria-label="Edit pickup location"
+                            title={hasOtherParticipants ? 'Pickup location is locked after another participant joins.' : undefined}
+                            onClick={() => beginCartFieldEdit('location')}
+                            disabled={!canChangeStore || savingCartField}>
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>}
+                        </div>
+                      )}
+                      {isCartOwner && hasOtherParticipants && editingCartField !== 'location' && (
+                        <span className="cart-edit-hint">Locked after another participant joins</span>
+                      )}
+                    </div>
                       <div className="editable-cart-field">
                         <small>Deadline</small>
                         {editingCartId === cart.cartid &&
@@ -1087,7 +1325,33 @@ function MessagingPage() {
                           </div>
                         )}
                       </div>
-                    <div><small>Max participants (including you)</small><strong>{cart.max_participant_count ?? 'Not specified'}</strong></div>
+                    <div className="editable-cart-field">
+                      <small>Max participants (including you)</small>
+                      {editingCartId === cart.cartid && editingCartField === 'capacity' ? (
+                        <>
+                          <select aria-label="Maximum participants" value={cartFieldDraft}
+                            onChange={event => setCartFieldDraft(event.target.value)} disabled={savingCartField}>
+                            {Array.from({ length: Math.max(0, 11 - Math.max(2, activeParticipantCount)) }, (_, index) => Math.max(2, activeParticipantCount) + index)
+                              .map(capacity => <option key={capacity} value={capacity}>{capacity}</option>)}
+                          </select>
+                          <div className="cart-edit-actions">
+                            <button type="button" onClick={saveCartField} disabled={savingCartField || !cartFieldDraft}>
+                              {savingCartField ? 'Saving…' : 'Save'}
+                            </button>
+                            <button type="button" onClick={cancelCartFieldEdit} disabled={savingCartField}>Cancel</button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="cart-field-value">
+                          <strong>{maxParticipants} · {currentRoster ? `${availableParticipantSpots} ${availableParticipantSpots === 1 ? 'spot' : 'spots'} available` : 'Checking availability…'}</strong>
+                          {isCartOwner && <button className="cart-edit-button" type="button" aria-label="Edit maximum participants"
+                            onClick={() => beginCartFieldEdit('capacity', String(maxParticipants))}
+                            disabled={!isCartOwner || !isOpen(cart) || currentRoster === null || savingCartField}>
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="cart-notes editable-cart-field">
                     <small>Notes (optional)</small>
@@ -1178,9 +1442,9 @@ function MessagingPage() {
                             className="owner-kick-button"
                             type="button"
                             onClick={() => kickParticipant(member)}
-                            disabled={kickingParticipants.includes(member.id)}
+                            disabled={cartActionBusy}
                           >
-                            {kickingParticipants.includes(member.id) ? 'Removing…' : `Kick ${member.name}`}
+                            {`Kick ${member.name}`}
                           </button>
                         )}
                       </div>
@@ -1195,7 +1459,7 @@ function MessagingPage() {
                   <div className="cart-heading-badges">
                     <span className="badge group-badge">Cart #{cart.cartid}</span>
                     <span className="badge group-badge">{cart.owneruserid === profile?.userid ? 'Owned' : 'Joined'}</span>
-                    <span className={`badge cart-status${isOpen(cart) ? '' : ' is-closed'}`}>{isOpen(cart) ? 'Active' : 'Closed'}</span>
+                    <span className={`badge cart-status${isOpen(cart) ? '' : ' is-closed'}`}>{getCartStatus(cart)}</span>
                   </div>
                   <h2>Cart messages</h2>
                   <p><MapPin size={13} aria-hidden="true" /> {cart.location || 'Pickup location not specified'}</p>
@@ -1290,6 +1554,7 @@ function MessagingPage() {
           </div>
         </div>
       </main>
+      {actionDialog && <CartActionDialog title={actionDialog.title} description={actionDialog.description} confirmLabel={actionDialog.confirmLabel} busy={cartActionBusy || (actionDialog.kind === 'leave' && leavingCart)} error={actionDialog.error} onDismiss={() => !cartActionBusy && setActionDialog(null)} onConfirm={() => actionDialog.kind === 'leave' ? (setActionDialog(null), handleLeaveCart()) : confirmCartAction()} />}
       <footer>Co-Cart · Neighborhood group order cart</footer>
     </div>
   )
