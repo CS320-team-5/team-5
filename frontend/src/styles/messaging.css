@@ -1283,3 +1283,25 @@
   margin-top: 12px;
   color: var(--error-text-color);
 }
+
+
+.messaging-page .conversation-list,
+.messaging-page .cart-list-group,
+.messaging-page .cart-list-group li {
+    min-width: 0;
+}
+
+.messaging-page .cart-list-group ul {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.messaging-page .conversation-button {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.messaging-page .conversation-button > strong {
+    padding-right: 60px;
+}
