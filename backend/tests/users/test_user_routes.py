@@ -1,7 +1,7 @@
 from unittest.mock import MagicMock
 
 import app.routers.user as user_router
-from app.database import get_supabase
+from app.database import get_supabase, get_supabase_admin
 from app.main import app
 
 
@@ -14,6 +14,31 @@ def test_get_current_user(authenticated_client, user_session, user_row, monkeypa
     assert response.status_code == 200
     assert response.json() == user_row
     get_user.assert_called_once_with(user_session.db, user_session.user_id)
+
+
+def test_get_current_user_activity_uses_authenticated_identity(
+    authenticated_client, user_session, monkeypatch
+):
+    activity = [{
+        "cartid": 41,
+        "status": "Completed",
+        "deadline": "2026-12-01T00:00:00Z",
+        "owneruserid": user_session.user_id,
+        "storeid": 3,
+        "participant_status": "Inactive",
+        "amountcontributed": "1.00",
+        "paymentconfirmed": False,
+        "joindate": "2026-10-20",
+    }]
+    get_activity = MagicMock(return_value=activity)
+    monkeypatch.setattr(user_router.user_service, "get_my_cart_activity", get_activity)
+
+    response = authenticated_client.get("/api/user/me/activity")
+
+    assert response.status_code == 200
+    assert response.json()[0]["participant_status"] == "Inactive"
+    assert response.json()[0]["joindate"] == "2026-10-20"
+    get_activity.assert_called_once_with(user_session)
 
 
 def test_get_user(client, fake_db, monkeypatch):
@@ -36,24 +61,23 @@ def test_get_user(client, fake_db, monkeypatch):
     get_user.assert_called_once_with(fake_db, 12)
 
 
-def test_get_public_user_activity(client, fake_db):
+def test_get_public_user_activity(client, fake_db, monkeypatch):
     app.dependency_overrides[get_supabase] = lambda: fake_db
-    fake_db.rpc.return_value.execute.return_value.data = [{
-        "joined": 2,
-        "contribution_count": 3,
-        "average_contribution": "18.50",
-        "hosted": 9,
-        "ended": 4,
-        "cartid": 99,
-    }]
+    app.dependency_overrides[get_supabase_admin] = lambda: fake_db
+    get_activity = MagicMock(return_value={
+        "joined": 2, "contribution_count": 3, "average_contribution": 18.50,
+        "hosted": 9, "ended": 4, "completed": 2,
+    })
+    monkeypatch.setattr(user_router.user_service, "get_public_user_activity", get_activity)
 
     response = client.get("/api/user/12/activity")
 
     assert response.status_code == 200
     assert response.json() == {
-        "joined": 2, "contribution_count": 3, "average_contribution": 18.50, "hosted": 9, "ended": 4,
+        "joined": 2, "contribution_count": 3, "average_contribution": 18.50,
+        "hosted": 9, "ended": 4, "completed": 2,
     }
-    fake_db.rpc.assert_called_once_with("get_public_user_activity", {"p_userid": 12})
+    get_activity.assert_called_once_with(fake_db, 12, fake_db)
 
 
 def test_update_current_user_uses_authenticated_session(

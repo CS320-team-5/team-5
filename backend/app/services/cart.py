@@ -139,7 +139,7 @@ def update_cart(
         exclude_unset=True,
     )
 
-    for field in ("status", "minimumamount", "deadline", "storeid"):
+    for field in ("status", "minimumamount", "deadline", "storeid", "max_participant_count"):
         if field in changes and changes[field] is None:
             raise HTTPException(
                 422,
@@ -195,6 +195,24 @@ def update_cart(
             _raise_database_error(error)
         if not rows:
             raise HTTPException(409, "Cart name could not be updated")
+        return Cart(**rows[0])
+
+    if "max_participant_count" in changes:
+        if len(changes) != 1:
+            raise HTTPException(422, "Maximum participant count must be changed separately")
+        try:
+            rows = cart_repository.update_cart_capacity(
+                session.db, cart_id, changes["max_participant_count"]
+            )
+        except (APIError, RequestError) as error:
+            if isinstance(error, APIError):
+                if error.code == "P0001":
+                    raise HTTPException(409, error.message) from error
+                if error.code in {"42501", "PGRST301", "PGRST302"}:
+                    raise HTTPException(403, "Only the cart owner may change its capacity") from error
+            _raise_database_error(error)
+        if not rows:
+            raise HTTPException(409, "Cart capacity could not be updated")
         return Cart(**rows[0])
 
     if set(changes) == {"minimumamount"}:

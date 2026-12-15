@@ -51,6 +51,12 @@ def test_update_cart_cannot_reopen_cart():
         CartUpdate(status="Active")
 
 
+@pytest.mark.parametrize("capacity", [1, 11, 2.5, "invalid"])
+def test_update_cart_rejects_invalid_capacity(capacity):
+    with pytest.raises(ValidationError):
+        CartUpdate(max_participant_count=capacity)
+
+
 # Checks that the minimum amount cannot be zero.
 def test_create_cart_rejects_zero_minimum():
     with pytest.raises(ValidationError):

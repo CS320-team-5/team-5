@@ -1,4 +1,8 @@
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 
 class UserUpdate(BaseModel):
@@ -29,3 +33,20 @@ class PublicUserActivity(BaseModel):
     average_contribution: float | None
     hosted: int | None = None
     ended: int | None = None
+    completed: int | None = None
+
+
+class UserCartActivity(BaseModel):
+    """Cart fields and only the authenticated user's own participation record."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cartid: int
+    status: Literal["Active", "Closed", "Completed", "Canceled"]
+    deadline: AwareDatetime
+    owneruserid: int
+    storeid: int
+    participant_status: Literal["Active", "Inactive"] | None = None
+    amountcontributed: Decimal | None = None
+    paymentconfirmed: bool | None = None
+    joindate: date | None = None

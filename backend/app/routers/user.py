@@ -3,7 +3,13 @@ from supabase import Client
 
 from ..database import get_supabase, get_supabase_admin
 from ..dependencies.auth import AuthSession, get_auth_session
-from ..models.user import PublicUserActivity, UserProfile, UserPublic, UserUpdate
+from ..models.user import (
+    PublicUserActivity,
+    UserCartActivity,
+    UserProfile,
+    UserPublic,
+    UserUpdate,
+)
 from ..services import user as user_service
 from ..services import review as review_service
 from ..models.settings import UserSettings
@@ -30,6 +36,14 @@ def get_current_user_reputation(
 ):
     """Return counts for ratings one through five received by this account."""
     return review_service.get_rating_counts(session.db, session.user_id)
+
+
+@router.get("/me/activity", response_model=list[UserCartActivity])
+def get_current_user_activity(
+    session: AuthSession = Depends(get_auth_session),
+):
+    """Return historical cart participation for the authenticated user."""
+    return user_service.get_my_cart_activity(session)
 
 
 @router.patch("/me", response_model=UserProfile)
@@ -95,5 +109,6 @@ def get_user(
 def get_public_user_activity(
     user_id: int = Path(gt=0),
     db: Client = Depends(get_supabase),
+    activity_db: Client = Depends(get_supabase_admin),
 ):
-    return user_service.get_public_user_activity(db, user_id)
+    return user_service.get_public_user_activity(db, user_id, activity_db)

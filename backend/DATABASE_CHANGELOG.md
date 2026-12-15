@@ -3,6 +3,107 @@
 Run pending SQL manually in Supabase SQL Editor. Each entry records its own
 state and verification result.
 
+## Pending — guarded cart capacity updates
+
+Install this RPC manually in Supabase SQL Editor. It locks the cart row used
+by `join_cart`, then validates the active count before changing capacity. This
+serializes capacity edits with concurrent joins. The same SQL is recorded in
+`backend/migrations/005_update_cart_capacity.sql`. It has not been executed.
+
+```sql
+BEGIN;
+
+CREATE OR REPLACE FUNCTION public.update_cart_capacity(
+    p_cartid integer,
+    p_max_participant_count integer
+)
+RETURNS SETOF public.cart
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+    v_userid integer;
+    v_cart public.cart%ROWTYPE;
+    v_active_count bigint;
+BEGIN
+    SELECT u.userid INTO v_userid
+    FROM public.users AS u
+    WHERE u.authid = auth.uid()
+      AND u.status = true
+    FOR SHARE;
+
+    IF v_userid IS NULL THEN
+        RAISE EXCEPTION 'Active user profile required'
+            USING ERRCODE = '42501';
+    END IF;
+
+    SELECT c.* INTO v_cart
+    FROM public.cart AS c
+    WHERE c.cartid = p_cartid
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Cart not found' USING ERRCODE = 'P0002';
+    END IF;
+    IF v_cart.owneruserid <> v_userid THEN
+        RAISE EXCEPTION 'Only the cart owner may change its capacity'
+            USING ERRCODE = '42501';
+    END IF;
+    IF v_cart.status <> 'Active'
+       OR v_cart.deadline <= clock_timestamp() THEN
+        RAISE EXCEPTION 'Only open carts can be edited' USING ERRCODE = 'P0001';
+    END IF;
+    IF p_max_participant_count IS NULL
+       OR p_max_participant_count NOT BETWEEN 2 AND 10 THEN
+        RAISE EXCEPTION 'Maximum participants must be between 2 and 10'
+            USING ERRCODE = '23514';
+    END IF;
+
+    SELECT pg_catalog.count(*) INTO v_active_count
+    FROM public.cartparticipant AS cp
+    WHERE cp.cartid = p_cartid
+      AND cp.status = 'Active';
+
+    IF p_max_participant_count < v_active_count THEN
+        RAISE EXCEPTION 'Capacity cannot be below the active participant count (%)',
+            v_active_count USING ERRCODE = 'P0001';
+    END IF;
+
+    RETURN QUERY
+    UPDATE public.cart AS c
+    SET max_participant_count = p_max_participant_count
+    WHERE c.cartid = p_cartid
+    RETURNING c.*;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.update_cart_capacity(integer, integer)
+    FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.update_cart_capacity(integer, integer)
+    TO authenticated, postgres, service_role;
+
+NOTIFY pgrst, 'reload schema';
+COMMIT;
+```
+
+Verification after manual installation:
+
+```sql
+SELECT p.oid::regprocedure AS function_signature,
+       p.prosecdef AS security_definer, p.proconfig AS function_settings
+FROM pg_proc AS p
+JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'update_cart_capacity';
+
+SELECT routine_name, grantee, privilege_type
+FROM information_schema.routine_privileges
+WHERE specific_schema = 'public'
+  AND routine_name = 'update_cart_capacity'
+ORDER BY grantee;
+```
+
 ## Pending — public community review list
 
 Run this block in Supabase SQL Editor to show reviews above the review form.
@@ -48,71 +149,20 @@ notify pgrst, 'reload schema';
 commit;
 ```
 
-## Pending — public profile participation totals
+## Applied manually — public profile participation totals
 
-Run this block in Supabase SQL Editor, including if you applied the previous
-three-column version. Public profiles receive the number of
-carts actively joined as a non-owner, the number of positive contributions,
-their average, the number of carts currently owned, and the number of ended
-carts owned or actively joined. A cart counts as ended when its deadline has
-passed, matching the private profile. Contributions count on carts
-the member owns or actively participates in, including ended carts.
+The live `public.get_public_user_activity(integer)` RPC was updated manually
+and verified. Its signature and return types are unchanged. The current
+definition includes historical participation records (including inactive
+records), treats carts with `Closed`, `Completed`, or `Canceled` status, as
+well as carts past their deadline, as ended, and only counts positive,
+confirmed contributions in `Completed` carts. The returned activity supports
+the same statistic definitions used by private profiles.
 
-```sql
-begin;
-
-drop function if exists public.get_public_user_activity(integer);
-
-create function public.get_public_user_activity(p_userid integer)
-returns table (
-    joined bigint,
-    contribution_count bigint,
-    average_contribution numeric,
-    hosted bigint,
-    ended bigint
-)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-    with member_carts as (
-        select c.cartid from public.cart c where c.owneruserid = p_userid
-        union
-        select p.cartid from public.cartparticipant p
-        where p.userid = p_userid and p.status = 'Active'
-    )
-    select count(*) filter (where not activity.owned),
-           count(activity.contribution),
-           avg(activity.contribution),
-           count(*) filter (where activity.owned),
-           count(*) filter (where activity.ended)
-    from (
-        select c.owneruserid is not distinct from p_userid as owned,
-               c.deadline <= pg_catalog.now() as ended,
-               case when p.amountcontributed > 0
-                         and p.amountcontributed < 'Infinity'::numeric
-                         and pg_catalog.isfinite(p.joindate)
-                    then p.amountcontributed end as contribution
-        from member_carts m
-        join public.cart c on c.cartid = m.cartid
-        left join public.cartparticipant p on p.cartid = m.cartid and p.userid = p_userid
-    ) activity
-    having exists (
-        select 1 from public.users u
-        where u.userid = p_userid and u.status = true and u.deleted_at is null
-    );
-$$;
-
-revoke all on function public.get_public_user_activity(integer) from public, anon, authenticated;
-grant execute on function public.get_public_user_activity(integer) to anon, authenticated;
-
-notify pgrst, 'reload schema';
-commit;
-```
-
-Verify by viewing the same public profile while signed in and signed out.
-The totals should agree for both viewers.
+The exact live function body was not available through a read-only definition
+getter in this environment. No SQL was run as part of this change. See
+`migrations/006_document_public_user_activity_update.sql` for a documentation
+record of the manually applied change; it is intentionally non-executable.
 
 ## Pending — allow multiple reviews of the same member
 
