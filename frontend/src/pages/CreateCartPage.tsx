@@ -16,6 +16,7 @@ import '../styles/geoapify.css';
 // for cart suggestions
 import { CartList } from '../components/dashboard/CartList';
 import { CartDetails } from '../types/cart';
+import { distanceInMiles } from "../utils/distance";
 
 export function CreateCartPage() {
   const { session, status: authStatus } = useAuth();
@@ -223,7 +224,6 @@ export function CreateCartPage() {
           if (!cart.storeId || selectedStore.storeid !== cart.storeId)
             continue;
         }
-
         // 2. check deadline -- is it within 24 hours?
         if (deadline) {
           if (
@@ -231,17 +231,17 @@ export function CreateCartPage() {
             Math.abs(deadline.getTime() - Date.parse(cart.deadline)) > 86_400_000
           ) continue;
         }
-
         // 3. check selected location -- is it within 1.5 miles?
-        if (selectedLoc) {
-          if (
-            !cart.pickupLatitude || !cart.pickupLongitude
-          ) continue;
-          const dist = Math.sqrt(
-            Math.pow(cart.pickupLatitude - selectedLoc.lat, 2) +
-            Math.pow(cart.pickupLongitude - selectedLoc.lon, 2)
+        if (selectedLoc?.lat != null && selectedLoc?.lon != null) {
+          const distance = distanceInMiles(
+            {
+              latitude: selectedLoc.lat,
+              longitude: selectedLoc.lon,
+            },
+            cart,
           );
-          if (dist > 1.50) continue;
+
+          if (distance === null || distance > 1.5) continue;
         }
 
         // if none of those triggered, add to filteredList
