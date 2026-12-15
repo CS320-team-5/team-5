@@ -61,7 +61,7 @@ function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<CartSort>("recommended");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [pickupQuery, setPickupQuery] = useState("");
+  const [locationRequest, setLocationRequest] = useState(0);
   const [minimumRating, setMinimumRating] = useState(0);
   const [browseLocation, setBrowseLocation] =
     useState<BrowseLocation | null>(null);
@@ -70,21 +70,36 @@ function DashboardPage() {
   const [maximumDistance, setMaximumDistance] =
     useState<number | null>(null);
 
-  function useCurrentLocation() {
-    if (locating) return;
+  useEffect(() => {
+    let active = true;
+
     if (!navigator.geolocation) {
       setLocationError("Your browser does not support location access.");
+      setLocating(false);
       return;
     }
+
     setLocating(true);
     setLocationError("");
+
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
-        setBrowseLocation({latitude: coords.latitude, longitude: coords.longitude,});
+        if (!active) return;
+
+        setBrowseLocation({
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+        });
         setLocating(false);
       },
       (error) => {
-        setLocationError(error.code === 1 ? "Location access was denied. You can still filter by pickup location." : "Could not get your location. Please try again.",);
+        if (!active) return;
+
+        setLocationError(
+          error.code === 1
+            ? "Location access was denied. Allow access in your browser and try again."
+            : "Could not get your location. Please try again.",
+        );
         setLocating(false);
       },
       {
@@ -93,7 +108,11 @@ function DashboardPage() {
         maximumAge: 60000,
       },
     );
-  }
+
+    return () => {
+      active = false;
+    };
+  }, [locationRequest]);
   useEffect(() => {
     const controller = new AbortController();
     async function loadCarts() {
@@ -176,8 +195,7 @@ function DashboardPage() {
   const searchText = query.replace(/^[\s#]+/, "").trim();
   const matchingCarts = searchText
     ? cartSearch.search(searchText).map((result) => result.item)
-    : results;
-  const pickupText = pickupQuery.trim().toLowerCase();
+    : results
   const distances = new Map(
     matchingCarts.map((cart) => [
       cart.id,
@@ -187,9 +205,6 @@ function DashboardPage() {
   const visibleCarts = matchingCarts.filter((cart) => {
     const matchesTag =
       selectedTagId === null || cart.storeId === selectedTagId;
-    const matchesLocation =
-      !pickupText ||
-      cart.pickupLocation.toLowerCase().includes(pickupText);
     const matchesRating =
       minimumRating === 0 ||
       (cart.ownerRating != null &&
@@ -198,12 +213,7 @@ function DashboardPage() {
     const matchesDistance =
       maximumDistance === null ||
       (distance != null && distance <= maximumDistance);
-    return (
-      matchesTag &&
-      matchesLocation &&
-      matchesRating &&
-      matchesDistance
-    );
+    return matchesTag && matchesRating && matchesDistance;
   });
   if (sortBy !== "recommended") {
     visibleCarts.sort((a, b) => {
@@ -257,26 +267,6 @@ function DashboardPage() {
       }}
       searchControls={
         <div className="cart-search-controls browse-controls">
-          <div className="browse-location-bar">
-            <span>
-              {browseLocation
-                ? "Using your current location"
-                : "Find carts near you"}
-            </span>
-            <button
-              className="browse-text-button"
-              type="button"
-              disabled={locating}
-              onClick={useCurrentLocation}
-            >
-              {locating
-                ? "Getting location..."
-                : browseLocation
-                  ? "Update my location"
-                  : "Use my location"}
-            </button>
-          </div>
-          {locationError && <p role="alert">{locationError}</p>}
           <div className="browse-search-row">
             <label className="browse-sr-only" htmlFor="cart-search">
               Search by cart title, owner, store tag, notes, or pickup location
@@ -330,39 +320,64 @@ function DashboardPage() {
               aria-label="Cart filters"
             >
               <div className="cart-location-filter">
-                <label htmlFor="pickup-filter">Pickup location</label>
+                <span className="browse-filter-label">Location</span>
+                <div className="browse-current-location">
+                  <span role="status">
+                    {locating
+                      ? "Getting your location..."
+                      : browseLocation
+                        ? "Current location"
+                        : "Location unavailable"}
+                  </span>
+                  <button
+                    className="browse-text-button"
+                    type="button"
+                    disabled={locating}
+                    onClick={() =>
+                      setLocationRequest((previous) => previous + 1)
+                    }
+                  >
+                    {browseLocation ? "Update location" : "Try again"}
+                  </button>
+                </div>
+
+                {locationError && <p role="alert">{locationError}</p>}
+              </div>
+              <div className="cart-rating-filter">
+                <div className="browse-slider-heading">
+                  <label htmlFor="minimum-owner-rating">
+                    Minimum owner rating
+                  </label>
+
+                  <span>
+                    {minimumRating === 0
+                      ? "Any"
+                      : `${minimumRating.toFixed(1)}+`}
+                  </span>
+                </div>
+
                 <input
-                  id="pickup-filter"
-                  type="search"
-                  placeholder="Building or pickup spot"
-                  maxLength={255}
-                  value={pickupQuery}
+                  id="minimum-owner-rating"
+                  type="range"
+                  min="0"
+                  max="5"
+                  step="0.1"
+                  value={minimumRating}
+                  aria-valuetext={
+                    minimumRating === 0
+                      ? "Any rating"
+                      : `${minimumRating.toFixed(1)} stars or higher`
+                  }
                   onChange={(event) =>
-                    setPickupQuery(event.target.value)
+                    setMinimumRating(Number(event.target.value))
                   }
                 />
-              </div>
-              <fieldset className="cart-rating-filter">
-                <legend>Minimum owner rating</legend>
-                <div className="cart-rating-options">
-                  {[
-                    { value: 0, label: "Any" },
-                    { value: 4, label: "4+" },
-                    { value: 4.8, label: "4.8+" },
-                  ].map((option) => (
-                    <label key={option.value}>
-                      <input
-                        type="radio"
-                        name="minimum-owner-rating"
-                        value={option.value}
-                        checked={minimumRating === option.value}
-                        onChange={() => setMinimumRating(option.value)}
-                      />
-                      {option.label}
-                    </label>
-                  ))}
+
+                <div className="browse-slider-endpoints" aria-hidden="true">
+                  <span>Any</span>
+                  <span>5 stars</span>
                 </div>
-              </fieldset>
+              </div>
               <div className="cart-distance-filter">
                 <label className="cart-distance-toggle">
                   <input
@@ -378,7 +393,7 @@ function DashboardPage() {
                   Limit pickup distance
                 </label>
                 {!browseLocation && (
-                  <p>Use my location above to enable distance filtering.</p>
+                  <p>Allow location access to enable distance filtering.</p>
                 )}
                 {maximumDistance !== null && (
                   <>
@@ -429,7 +444,6 @@ function DashboardPage() {
               {(
                 query ||
                 selectedTagId !== null ||
-                pickupQuery ||
                 minimumRating !== 0 ||
                 maximumDistance !== null ||
                 sortBy !== "recommended"
@@ -440,7 +454,6 @@ function DashboardPage() {
                   onClick={() => {
                     setQuery("");
                     setSelectedTagId(null);
-                    setPickupQuery("");
                     setMinimumRating(0);
                     setMaximumDistance(null);
                     setSortBy("recommended");
