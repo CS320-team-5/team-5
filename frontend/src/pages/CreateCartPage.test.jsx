@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CreateCartPage } from './CreateCartPage'
 import { createCart, getActiveCart } from '../services/cart'
 import { getStoreTags } from '../services/store'
+import { getPublicUser } from '../services/user'
 
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({ session: null, status: 'ready' }),
@@ -23,6 +24,7 @@ vi.mock('../services/store', () => ({
 
 vi.mock('../services/user', () => ({
   getCurrentUser: vi.fn().mockResolvedValue(null),
+  getPublicUser: vi.fn(),
 }))
 
 vi.mock('../components/Banner', () => ({
@@ -65,6 +67,10 @@ vi.mock('@geoapify/react-geocoder-autocomplete', () => ({
 
 beforeEach(() => {
   vi.resetAllMocks()
+  getPublicUser.mockResolvedValue({
+    userid: 7,
+    name: 'Test Owner',
+  })
   getActiveCart.mockResolvedValue([])
   getStoreTags.mockResolvedValue([
     { storeid: 3, enterprisename: 'DoorDash', active_cart_count: 0 },
@@ -128,4 +134,73 @@ test('preserves coordinates when a suggested pickup location is selected', async
     pickup_latitude: 47.6,
     pickup_longitude: -122.3,
   })))
+})
+
+test('suggests carts within 1.5 miles and excludes distant or unmapped carts', async () => {
+  const deadline = new Date(Date.now() + 86_400_000).toISOString()
+
+  const baseCart = {
+    storeid: 3,
+    owneruserid: 7,
+    status: 'Active',
+    deadline,
+    minimumamount: '50.00',
+    currentamount: '10.00',
+    max_participant_count: 4,
+    curr_participant_count: 1,
+    pickup_longitude: '-122.3',
+  }
+
+  getActiveCart.mockResolvedValue([
+    {
+      ...baseCart,
+      cartid: 1,
+      title: 'Nearby cart',
+      location: 'Nearby pickup',
+      pickup_latitude: '47.61',
+    },
+    {
+      ...baseCart,
+      cartid: 2,
+      title: 'Distant cart',
+      location: 'Pickup about 35 miles away',
+      pickup_latitude: '48.1',
+    },
+    {
+      ...baseCart,
+      cartid: 3,
+      title: 'Unmapped cart',
+      location: 'Unknown coordinates',
+      pickup_latitude: null,
+      pickup_longitude: null,
+    },
+  ])
+
+  const user = userEvent.setup()
+
+  render(
+    <MemoryRouter>
+      <CreateCartPage />
+    </MemoryRouter>,
+  )
+
+  // Wait until suggestions have loaded.
+  await screen.findByText('Nearby cart')
+
+  await user.click(
+    screen.getByRole('button', { name: 'Select DoorDash' }),
+  )
+
+  // The mocked address is at latitude 47.6, longitude -122.3.
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Select suggested location',
+    }),
+  )
+
+  await waitFor(() => {
+    expect(screen.getByText('Nearby cart')).toBeTruthy()
+    expect(screen.queryByText('Distant cart')).toBeNull()
+    expect(screen.queryByText('Unmapped cart')).toBeNull()
+  })
 })
