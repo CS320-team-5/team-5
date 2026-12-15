@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { CartList } from './CartList'
 import { joinCart } from '../../services/cart'
+import { MemoryRouter } from 'react-router'
 
 vi.mock('../../services/cart', () => ({ joinCart: vi.fn() }))
 
@@ -24,7 +25,7 @@ afterEach(cleanup)
 test('submits a positive contribution and marks the cart joined', async () => {
   const user = userEvent.setup()
   const onJoined = vi.fn()
-  render(<CartList cartList={carts} onJoined={onJoined} />)
+  render(<MemoryRouter><CartList cartList={carts} onJoined={onJoined} /></MemoryRouter>)
 
   await user.click(screen.getByRole('button', { name: 'Join Cart' }))
   await user.type(screen.getByLabelText('Your contribution ($)'), '12.50')
@@ -32,7 +33,7 @@ test('submits a positive contribution and marks the cart joined', async () => {
 
   expect(joinCart).toHaveBeenCalledWith(12, '12.50')
   expect(onJoined).toHaveBeenCalledWith(12, 12.5)
-  expect((await screen.findByRole('button', { name: 'Joined' })).disabled).toBe(true)
+  expect(await screen.findByRole('link', { name: 'View Cart' })).toBeTruthy();
 })
 
 test('shows a join error and leaves the cart available to retry', async () => {
