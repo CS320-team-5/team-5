@@ -10,7 +10,7 @@ const contributionDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium",
 export function OpenCarts({ carts, stores, activity }: {
   carts: ApiCart[];
   stores?: Map<number, string>;
-  activity?: Map<number, { participants: number; contribution?: Contribution }>;
+  activity?: Map<number, { participants?: number; contribution?: Contribution }>;
 }) {
   return (
     <div className="profile-cart-grid">
@@ -47,7 +47,7 @@ export function RecentContributions({ contributions }: { contributions: Contribu
         <thead><tr><th>Store</th><th>Cart ID</th><th>Amount</th><th>Date joined</th><th>Status</th></tr></thead>
         <tbody>{recent.map(row => <tr key={row.cartId}>
           <td>{row.store}</td><td>#{row.cartId}</td><td><strong>{currency.format(row.amount)}</strong></td>
-          <td>{contributionDate.format(new Date(row.date))}</td>
+          <td>{Number.isFinite(Date.parse(row.date)) ? contributionDate.format(new Date(row.date)) : "—"}</td>
           <td><span className={`profile-status ${row.open ? "is-open" : ""}`}>{row.open ? "Open" : row.ended ? "Ended" : "Inactive"}</span></td>
         </tr>)}</tbody>
       </table></div> : <p className="profile-muted">No contributions to display.</p>}

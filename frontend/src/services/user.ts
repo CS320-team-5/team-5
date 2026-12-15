@@ -33,10 +33,11 @@ export async function getPublicUserActivity(id: number, signal: AbortSignal) {
     average_contribution: number | null;
     hosted: number | null;
     ended: number | null;
+    completed?: number | null;
   }>(`/api/user/${id}/activity`, { signal });
   return {
     hosted: activity.hosted ?? undefined,
-    ended: activity.ended ?? undefined,
+    completed: activity.completed ?? undefined,
     joined: activity.joined,
     contributionCount: activity.contribution_count,
     averageContribution: activity.average_contribution,
@@ -80,38 +81,48 @@ export async function getAccountApi() {
       }),
     profile: (signal: AbortSignal) => accountRequest<UserProfile>("/api/user/me", { signal }),
     async profileActivity(userId: number, signal: AbortSignal): Promise<ProfileActivity> {
-      const [cartResult, storeResult, reputationResult] = await Promise.allSettled([
+      const [activityResult, cartResult, storeResult, reputationResult] = await Promise.allSettled([
+        accountRequest<AccountActivityRow[]>("/api/user/me/activity", { signal }),
         accountRequest<AccountCart[]>("/api/message/carts", { signal }),
         request<{ storeid: number; enterprisename: string }[]>("/api/store", { signal }),
         accountRequest<number[]>("/api/user/me/reputation", { signal }),
       ]);
+      if (activityResult.status === "rejected") throw activityResult.reason;
+      const activityByCart = new Map<number, AccountActivityRow>();
+      for (const row of activityResult.value) {
+        const existing = activityByCart.get(row.cartid);
+        if (!existing || row.participant_status != null || existing.participant_status == null) {
+          activityByCart.set(row.cartid, row);
+        }
+      }
+      const rows = [...activityByCart.values()];
       const carts = cartResult.status === "fulfilled" ? cartResult.value : undefined;
       const stores = new Map(storeResult.status === "fulfilled"
         ? storeResult.value.map(store => [store.storeid, store.enterprisename])
         : []);
       const now = Date.now();
-      const isEnded = (cart: AccountCart) => Date.parse(cart.deadline) <= now;
-      const isOpen = (cart: AccountCart) => cart.status === "Active" && !isEnded(cart);
-      const hosted = carts?.filter(cart => cart.owneruserid === userId);
+      const isOpen = (cart: Pick<AccountActivityRow, "status" | "deadline">) =>
+        cart.status === "Active" && Date.parse(cart.deadline) > now;
+      const hosted = rows.filter(cart => cart.owneruserid === userId);
       const details: ProfileActivity["details"] = new Map();
       const contributions: Contribution[] = [];
-      const results = await Promise.allSettled((carts ?? []).map(async cart => {
-        const participants = await accountRequest<Participant[]>(`/api/cart/${cart.cartid}/participants`, { signal });
-        const entry = participants.find(participant => participant.userid === userId);
-        const amount = Number(entry?.amountcontributed);
-        const contribution = entry && amount > 0 && Number.isFinite(amount) && Number.isFinite(Date.parse(entry.joindate))
-          ? {
-              cartId: cart.cartid,
-              store: stores.get(cart.storeid) ?? cart.location ?? `Store ${cart.storeid}`,
-              amount,
-              date: entry.joindate,
-              open: isOpen(cart),
-              ended: isEnded(cart),
-            }
-          : undefined;
-        details.set(cart.cartid, { participants: participants.length, contribution });
+      for (const row of rows) {
+        const amount = Number(row.amountcontributed);
+        const qualifies = row.status === "Completed" && row.paymentconfirmed === true && amount > 0 && Number.isFinite(amount);
+        const contribution = qualifies ? {
+          cartId: row.cartid,
+          store: stores.get(row.storeid) ?? `Store ${row.storeid}`,
+          amount,
+          date: row.joindate ?? "",
+          open: false,
+          ended: true,
+        } : undefined;
         if (contribution) contributions.push(contribution);
-      }));
+        details.set(row.cartid, {
+          participants: carts?.find(cart => cart.cartid === row.cartid)?.curr_participant_count,
+          contribution,
+        });
+      }
 
       // Discard data if the signed-in account changed while the requests were in flight.
       const currentSession = await getSession();
@@ -119,15 +130,15 @@ export async function getAccountApi() {
 
       return {
         reviewCounts: reputationResult.status === "fulfilled" ? reputationResult.value : undefined,
-        openCarts: carts?.filter(isOpen),
-        hosted: hosted?.length,
-        openHosted: hosted?.filter(isOpen).length,
-        joined: carts && hosted ? carts.length - hosted.length : undefined,
-        ended: carts?.filter(isEnded).length,
+        openCarts: carts?.filter(cart => isOpen(cart)),
+        hosted: hosted.length,
+        openHosted: hosted.filter(isOpen).length,
+        joined: rows.filter(row => row.owneruserid !== userId && row.participant_status != null).length,
+        completed: rows.filter(row => row.status === "Completed").length,
         stores,
         details,
         contributions,
-        contributionsComplete: carts !== undefined && results.every(result => result.status === "fulfilled"),
+        contributionsComplete: true,
       };
     },
     settings: (signal: AbortSignal) => accountRequest<UserSettings>("/api/user/me/settings", { signal }),
@@ -206,8 +217,18 @@ export type Contribution = {
   ended: boolean;
 };
 
-type AccountCart = ApiCart & { status: "Active" | "Inactive" };
-type Participant = { userid: number; amountcontributed: string; joindate: string };
+type AccountCart = ApiCart;
+type AccountActivityRow = {
+  cartid: number;
+  status: ApiCart["status"];
+  deadline: string;
+  owneruserid: number;
+  storeid: number;
+  participant_status: "Active" | "Inactive" | null;
+  amountcontributed: string | number | null;
+  paymentconfirmed: boolean | null;
+  joindate: string | null;
+};
 
 export type ProfileActivity = {
   reviewCounts?: number[];
@@ -215,9 +236,9 @@ export type ProfileActivity = {
   hosted?: number;
   openHosted?: number;
   joined?: number;
-  ended?: number;
+  completed?: number;
   stores: Map<number, string>;
-  details: Map<number, { participants: number; contribution?: Contribution }>;
+  details: Map<number, { participants?: number; contribution?: Contribution }>;
   contributions: Contribution[];
   contributionsComplete: boolean;
 };
