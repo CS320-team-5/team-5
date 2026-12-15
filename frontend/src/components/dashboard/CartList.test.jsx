@@ -33,7 +33,7 @@ test('submits a positive contribution and marks the cart joined', async () => {
 
   expect(joinCart).toHaveBeenCalledWith(12, '12.50')
   expect(onJoined).toHaveBeenCalledWith(12, 12.5)
-  expect(screen.getByRole('link', { name: 'View Cart' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'View Cart' })).toBeTruthy();
 })
 
 test('shows a join error and leaves the cart available to retry', async () => {
