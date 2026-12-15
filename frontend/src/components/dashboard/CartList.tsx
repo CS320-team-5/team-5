@@ -153,15 +153,6 @@ export function CartList({
         {
           joinedCarts.has(cartDetails.id)
           ? 
-            // <button
-            //   className="view-cart-button"
-            //   type="button"
-            //   onClick={() => {
-                
-            //   }}
-            // >
-            //   I'm a burger
-            // </button>
             <Link className="join-button" to={`/messages/${cartDetails.id}`}>
               <ShoppingBasket size={14} strokeWidth={3}/>
               View Cart
