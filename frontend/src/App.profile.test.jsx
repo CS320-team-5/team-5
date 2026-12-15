@@ -315,6 +315,26 @@ test("the private profile counts future-deadline completed carts and ignores unc
   expect(stat("Completed Carts")).toBe("1");
 });
 
+test("the private profile stops loading and shows an activity error when history cannot load", async () => {
+  getSession.mockResolvedValue({ access_token: "test-token", user: { id: "account-id" } });
+  const fixtures = {
+    "/api/user/me": { userid: 7, name: "RobertB", location: null },
+    "/api/user/me/activity": { detail: "Could not load cart history." },
+  };
+  vi.stubGlobal("fetch", vi.fn(async path => {
+    if (path === "/api/user/me/activity") {
+      return Response.json(fixtures[path], { status: 503 });
+    }
+    return Response.json(fixtures[path] ?? []);
+  }));
+
+  openPage("/profile");
+
+  expect(await screen.findByRole("heading", { name: "RobertB" })).toBeTruthy();
+  expect((await screen.findByRole("alert")).textContent).toContain("Could not load cart history.");
+  expect(screen.queryByText("Loading your activity…")).toBeNull();
+});
+
 test("the private profile asks guests to log in before fetching activity", async () => {
   getSession.mockResolvedValue(null);
   const api = vi.fn();

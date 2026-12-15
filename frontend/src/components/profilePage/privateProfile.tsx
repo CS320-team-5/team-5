@@ -38,7 +38,10 @@ export default function PrivateProfile() {
         setData(activity);
         setStatus("ready");
       } catch (cause) {
-        if (!signal.aborted) setError(errorMessage(cause));
+        if (!signal.aborted) {
+          setError(errorMessage(cause));
+          setStatus("ready");
+        }
       }
     }
     void load();
