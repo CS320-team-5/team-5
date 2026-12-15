@@ -1,4 +1,10 @@
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import date
+from decimal import Decimal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from .cart import CartStatus
+from .cartparticipant import ParticipantStatus
 
 
 class UserUpdate(BaseModel):
@@ -29,3 +35,15 @@ class PublicUserActivity(BaseModel):
     average_contribution: float | None
     hosted: int | None = None
     ended: int | None = None
+
+
+class UserCartActivity(BaseModel):
+    cartid: int
+    status: CartStatus
+    deadline: AwareDatetime
+    owneruserid: int
+    storeid: int
+    participant_status: ParticipantStatus | None = None
+    amountcontributed: Decimal | None = None
+    paymentconfirmed: bool | None = None
+    joindate: date | None = None
