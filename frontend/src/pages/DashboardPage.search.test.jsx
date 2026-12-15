@@ -95,6 +95,18 @@ async function openDashboard() {
   await screen.findByText('Weekend groceries')
 }
 
+async function chooseSort(user, value) {
+  const labels = {
+    recommended: 'Recommended',
+    nearest: 'Nearest first',
+    closing: 'Closing soon',
+    rating: 'Highest rated',
+    spots: 'Most available spots',
+  }
+  await user.click(screen.getByRole('button', { name: /^Sort by:/ }))
+  await user.click(screen.getByRole('option', { name: labels[value] }))
+}
+
 test.each([
   'Weekend groceries',
   'Kensley',
@@ -116,6 +128,7 @@ test('filters by tag and restores all carts', async () => {
   await user.click(screen.getByRole('button', { name: '#target' }))
   expect(screen.getByText('Weekend groceries')).toBeTruthy()
   expect(screen.queryByText('Evening dinner')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Filters' }))
   await user.click(screen.getByRole('button', { name: 'Clear filters' }))
   expect(screen.getByText('Weekend groceries')).toBeTruthy()
   expect(screen.getByText('Evening dinner')).toBeTruthy()
@@ -196,10 +209,7 @@ test.each([
 ])('sorts carts by %s', async (sort, expected) => {
   prepareDiscoveryCarts()
   await openDashboard()
-  await userEvent.setup().selectOptions(
-    screen.getByLabelText('Sort by'),
-    sort,
-  )
+  await chooseSort(userEvent.setup(), sort)
   expect(displayedTitles()).toEqual(expected)
 })
 
@@ -241,7 +251,7 @@ test('combines search and filters and clears them along with sorting', async () 
     { target: { value: '4.8' } },
   )
 
-  await user.selectOptions(screen.getByLabelText('Sort by'), 'rating')
+  await chooseSort(user, 'rating')
   expect(displayedTitles()).toEqual([])
 
   await user.click(
@@ -255,7 +265,7 @@ test('combines search and filters and clears them along with sorting', async () 
       name: 'Minimum owner rating',
     }).value,
   ).toBe('0')
-  expect(screen.getByLabelText('Sort by').value).toBe('recommended')
+  expect(screen.getByRole('button', { name: 'Sort by: Recommended' })).toBeTruthy()
 })
 
 test('uses current location automatically and supports distance filtering', async () => {
@@ -266,7 +276,7 @@ test('uses current location automatically and supports distance filtering', asyn
 
   expect(getCurrentPosition).toHaveBeenCalledTimes(1)
 
-  await user.selectOptions(screen.getByLabelText('Sort by'), 'nearest')
+  await chooseSort(user, 'nearest')
   expect(displayedTitles()).toEqual([
     'Weekend groceries',
     'Evening dinner',
@@ -314,6 +324,7 @@ test('keeps carts available when location is denied and allows retry', async () 
     .toContain('Location access was denied')
 
   expect(displayedTitles()).toHaveLength(3)
+  await user.click(screen.getByRole('button', { name: 'Sort by: Recommended' }))
   expect(
     screen.getByRole('option', { name: 'Nearest first' }).disabled,
   ).toBe(true)
@@ -337,6 +348,7 @@ test('keeps carts available when location is denied and allows retry', async () 
   expect(getCurrentPosition).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByText('Current location')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Sort by: Recommended' }))
   expect(
     screen.getByRole('option', { name: 'Nearest first' }).disabled,
   ).toBe(false)
