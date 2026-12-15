@@ -15,7 +15,7 @@ export default function UserStatsSection({ data }: { data: ProfileActivity }) {
     { label: "Total Carts Joined", icon: Users, value: data.joined, color: "blue" },
     { label: "Total Carts Hosted", icon: House, value: data.hosted, color: "lilac" },
     { label: "Open Carts Hosted", icon: ShoppingBag, value: data.openHosted, color: "mint" },
-    { label: "Ended Carts", icon: CircleCheck, value: data.ended, color: "peach" },
+    { label: "Completed Carts", icon: CircleCheck, value: data.completed, color: "peach" },
   ];
 
   return (

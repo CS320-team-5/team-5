@@ -81,10 +81,13 @@ export async function joinCart(cartId: number, amountcontributed: string) {
 }
 
 
+export type CartStatus = "Active" | "Closed" | "Completed" | "Canceled";
+
 export type ApiCart = {
   cartid: number;
   storeid: number;
   owneruserid: number;
+  status: CartStatus;
   location: string | null;
   notes?: string | null;
   deadline: string;

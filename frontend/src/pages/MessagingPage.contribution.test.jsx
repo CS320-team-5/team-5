@@ -23,11 +23,27 @@ vi.mock('../services/message', () => ({
   updateCartFields: vi.fn(),
   transferCartOwner: vi.fn(),
   kickCartParticipant: vi.fn(),
+  cancelCart: vi.fn(),
+  deleteCart: vi.fn(),
+  updateCartDetails: vi.fn(),
 }))
 
 vi.mock('../services/store', () => ({
   createStoreTag: vi.fn(),
   getStoreTags: vi.fn(),
+}))
+
+vi.mock('@geoapify/react-geocoder-autocomplete', () => ({
+  GeoapifyContext: ({ children }) => <div>{children}</div>,
+  GeoapifyGeocoderAutocomplete: ({ onUserInput, placeSelect, placeholder }) => (
+    <div>
+      <input aria-label="Search pickup location" placeholder={placeholder}
+        onChange={event => onUserInput(event.target.value)} />
+      <button type="button" onClick={() => placeSelect({ properties: {
+        formatted: 'Amherst Center, Amherst, MA', lat: 42.3732, lon: -72.5199,
+      } })}>Select suggested place</button>
+    </div>
+  ),
 }))
 
 vi.mock('../components/AppHomeLink', () => ({
@@ -98,16 +114,13 @@ async function saveSixDollars() {
       </Routes>
     </MemoryRouter>
   )
-  const input = await screen.findByLabelText('Your contribution')
-  await waitFor(() => {
-    expect(input.value).toBe('5.00')
-  })
-  await user.clear(input)
-  await user.type(input, '6.00')
-  expect(Number(input.value)).toBe(6)
-  await user.click(
-    screen.getByRole('button', { name: 'Save contribution' })
-  )
+  await user.click(await screen.findByRole('button', { name: 'Edit your contribution' }))
+  const editInput = screen.getByLabelText('Your contribution')
+  await waitFor(() => expect(editInput.value).toBe('5.00'))
+  await user.clear(editInput)
+  await user.type(editInput, '6.00')
+  expect(Number(editInput.value)).toBe(6)
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
 }
 
 test('leaves the cart through the participant API', async () => {
@@ -116,7 +129,6 @@ test('leaves the cart through the participant API', async () => {
   api.getMyMessageCarts
     .mockResolvedValueOnce([cart])
     .mockResolvedValue([])
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
 
   render(
     <MemoryRouter initialEntries={['/messages/10?view=details']}>
@@ -124,7 +136,9 @@ test('leaves the cart through the participant API', async () => {
     </MemoryRouter>
   )
 
-  await user.click(await screen.findByRole('button', { name: 'Leave cart' }))
+  await user.click(await screen.findByRole('button', { name: /Manage Cart/ }))
+  await user.click(screen.getByRole('menuitem', { name: 'Leave Cart' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave cart', exact: true }))
 
   await waitFor(() => {
     expect(api.leaveCart).toHaveBeenCalledWith(10)
@@ -234,9 +248,10 @@ test('owner can transfer ownership to an active cart participant', async () => {
     '8'
   )
   await user.click(screen.getByRole('button', { name: 'Transfer' }))
+  await user.click(screen.getByRole('button', { name: 'Transfer ownership' }))
 
   await waitFor(() => {
-    expect(api.transferCartOwner).toHaveBeenCalledWith(10, '8')
+    expect(api.transferCartOwner).toHaveBeenCalledWith(10, 8)
   })
 })
 
@@ -311,7 +326,7 @@ test('groups closed carts in a collapsible section below owned and joined', asyn
   expect(
     screen.getByRole('heading', { name: /^Joined.*1$/ }),
   ).toBeTruthy()
-  const closedSummary = screen.getByText(/^Closed.*2$/)
+  const closedSummary = screen.getByText(/^Cart history.*2$/)
   expect(closedSummary.closest('details').open).toBe(false)
   await user.click(closedSummary)
   expect(await screen.findByRole('button', { name: /Cart #11/ })).toBeTruthy()
@@ -340,6 +355,7 @@ test('cart owner can kick an active participant and refresh the collected total'
   const kickButton = await screen.findByRole('button', { name: 'Kick Other User' })
   expect(document.querySelectorAll('.share-grid > div')[1].textContent).toContain('$15.00')
   await user.click(kickButton)
+  await user.click(screen.getByRole('button', { name: 'Remove participant' }))
 
   await waitFor(() => {
     expect(api.kickCartParticipant).toHaveBeenCalledWith(10, 8)
@@ -363,8 +379,8 @@ test('saves the contribution and updates the total', async () => {
     }),
   ).toBeTruthy()
   expect(
-    Number(screen.getByLabelText('Your contribution').value),
-  ).toBe(6)
+    screen.getByText('$6.00', { selector: '.contribution-inline-editor strong' }),
+  ).toBeTruthy()
   expect(api.updateMyContribution)
     .toHaveBeenCalledWith(10, '6.00')
 })
@@ -419,11 +435,11 @@ test('keeps contribution feedback with the cart that started the save', async ()
       <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
     </MemoryRouter>
   )
+  await user.click(await screen.findByRole('button', { name: 'Edit your contribution' }))
   fireEvent.change(await screen.findByLabelText('Your contribution'), { target: { value: '6.00' } })
-  await user.click(screen.getByRole('button', { name: 'Save contribution' }))
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await user.click(await screen.findByRole('button', { name: /Cart #11/ }))
-  expect(screen.getByRole('button', { name: 'Save contribution' }).textContent).toContain('Save contribution')
-  expect(screen.getByRole('button', { name: 'Save contribution' }).disabled).toBe(false)
+  expect(screen.queryByRole('button', { name: 'Save', exact: true })).toBeNull()
   await act(async () => finishSave({ ...participant, amountcontributed: '6.00' }))
   await user.click(screen.getByRole('button', { name: /Cart #10/ }))
   expect(await screen.findByText('Contribution saved.')).toBeTruthy()
@@ -576,17 +592,18 @@ test('a participant refresh started before a contribution save cannot overwrite 
     await Promise.resolve(); await Promise.resolve()
   })
   expect(api.getCartMembers).toHaveBeenCalledTimes(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Edit your contribution' }))
   fireEvent.change(screen.getByLabelText('Your contribution'), { target: { value: '6.00' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save contribution' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
   await act(async () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     await Promise.resolve(); await Promise.resolve()
   })
-  expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
+  expect(screen.getByText('$6.00', { selector: '.contribution-inline-editor strong' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
 
   await act(async () => finishStaleRefresh([staleParticipant]))
-  expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
+  expect(screen.getByText('$6.00', { selector: '.contribution-inline-editor strong' })).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
   expect(screen.queryByText('Paid')).toBeNull()
 })
@@ -727,6 +744,7 @@ test.each(['edit', 'delete'])(
         )
       } else {
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Delete message' }))
       }
       await finishRequests()
       await act(async () => finishRefresh({
@@ -760,7 +778,10 @@ async function openLeaveDetails(owneruserid) {
     </MemoryRouter>,
   )
 
-  return screen.findByRole('button', { name: 'Leave cart' })
+  const user = userEvent.setup()
+  const trigger = await screen.findByRole('button', { name: /Manage Cart/ })
+  await user.click(trigger)
+  return screen.findByRole('menuitem', { name: 'Leave Cart' })
 }
 
 test.each(leavingUsers)(
@@ -776,8 +797,8 @@ test.each(leavingUsers)(
     const user = userEvent.setup()
     const button = await openLeaveDetails(owneruserid)
     await user.click(button)
-
-    expect(confirmation).toHaveBeenCalled()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Go back' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(api.leaveCart).not.toHaveBeenCalled()
     expect(button.disabled).toBe(false)
   },
@@ -796,6 +817,7 @@ test.each(leavingUsers)(
     const user = userEvent.setup()
     const button = await openLeaveDetails(owneruserid)
     await user.click(button)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave cart', exact: true }))
 
     await waitFor(() => {
       expect(api.leaveCart).toHaveBeenCalledExactlyOnceWith(10)
@@ -822,6 +844,7 @@ test.each(leavingUsers)(
     const user = userEvent.setup()
     const button = await openLeaveDetails(owneruserid)
     await user.click(button)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave cart', exact: true }))
 
     expect((await screen.findByRole('alert')).textContent)
       .toContain('Could not leave this cart')
@@ -832,7 +855,9 @@ test.each(leavingUsers)(
     api.leaveCart.mockResolvedValueOnce(null)
     api.getMyMessageCarts.mockResolvedValue([])
 
-    await user.click(button)
+    await user.click(screen.getByRole('button', { name: /Manage Cart/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Leave Cart' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Leave cart', exact: true }))
 
     await waitFor(() => {
       expect(api.leaveCart).toHaveBeenCalledTimes(2)
@@ -856,6 +881,125 @@ async function openOwnedCartDetails() {
   )
   await screen.findByRole('heading', { name: 'Cart setup' })
 }
+
+test('owner can increase maximum participants and refresh available spots', async () => {
+  const user = userEvent.setup()
+  const updated = { ...cart, max_participant_count: 5 }
+  api.updateCartFields.mockResolvedValue(updated)
+  api.getMyMessageCarts.mockResolvedValue([cart])
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: 'Edit maximum participants' }))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Maximum participants' }), '5')
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
+
+  await waitFor(() => expect(api.updateCartFields).toHaveBeenCalledWith(10, { max_participant_count: 5 }))
+  expect(await screen.findByText('5 · 4 spots available')).toBeTruthy()
+  await waitFor(() => expect(api.getCartMembers).toHaveBeenCalledTimes(2))
+})
+
+test('owner can reduce capacity to the current active participant count', async () => {
+  const user = userEvent.setup()
+  const updated = { ...cart, max_participant_count: 2 }
+  api.getCartMembers.mockResolvedValue([
+    participant,
+    { ...participant, userid: 8 },
+  ])
+  api.updateCartFields.mockResolvedValue(updated)
+  api.getMyMessageCarts.mockResolvedValue([cart])
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: 'Edit maximum participants' }))
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Maximum participants' }), '2')
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
+
+  await waitFor(() => expect(api.updateCartFields).toHaveBeenCalledWith(10, { max_participant_count: 2 }))
+  expect(await screen.findByText('2 · 0 spots available')).toBeTruthy()
+})
+
+test('capacity editor rejects values below active count and outside 2–10', async () => {
+  const user = userEvent.setup()
+  api.getCartMembers.mockResolvedValue([
+    participant,
+    { ...participant, userid: 8 },
+    { ...participant, userid: 9 },
+  ])
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: 'Edit maximum participants' }))
+  const select = screen.getByRole('combobox', { name: 'Maximum participants' })
+  expect(within(select).queryByRole('option', { name: '2' })).toBeNull()
+  expect([...select.options].map(option => Number(option.value))).toEqual([3, 4, 5, 6, 7, 8, 9, 10])
+  expect(api.updateCartFields).not.toHaveBeenCalled()
+})
+
+test('owner can update pickup location and coordinates using autocomplete', async () => {
+  const user = userEvent.setup()
+  api.getMyMessageCarts.mockResolvedValue([cart])
+  api.updateCartFields.mockResolvedValue({
+    ...cart,
+    location: 'Amherst Center, Amherst, MA',
+    pickup_latitude: 42.3732,
+    pickup_longitude: -72.5199,
+  })
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: 'Edit pickup location' }))
+  await user.click(screen.getByRole('button', { name: 'Select suggested place' }))
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
+
+  await waitFor(() => expect(api.updateCartFields).toHaveBeenCalledWith(10, {
+    location: 'Amherst Center, Amherst, MA',
+    pickup_latitude: 42.3732,
+    pickup_longitude: -72.5199,
+  }))
+  expect((await screen.findAllByText('Amherst Center, Amherst, MA')).length).toBeGreaterThan(0)
+})
+
+test('pickup location stays locked while another active participant is present', async () => {
+  api.getCartMembers.mockResolvedValue([
+    participant,
+    { ...participant, userid: 8 },
+  ])
+
+  await openOwnedCartDetails()
+  const editLocation = await screen.findByRole('button', { name: 'Edit pickup location' })
+  expect(editLocation.disabled).toBe(true)
+  expect(screen.getAllByText('Locked after another participant joins').length).toBeGreaterThan(0)
+})
+
+test('contribution editor supports cancel and refreshes total after save', async () => {
+  const user = userEvent.setup()
+  let saved = false
+  api.getMyMessageCarts.mockImplementation(async () => [
+    { ...cart, currentamount: saved ? '12.00' : cart.currentamount },
+  ])
+  api.updateMyContribution.mockImplementation(async () => {
+    saved = true
+    return { ...participant, amountcontributed: '12.00' }
+  })
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: 'Edit your contribution' }))
+  const input = screen.getByRole('spinbutton', { name: 'Your contribution' })
+  await user.clear(input)
+  await user.type(input, '30')
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByText('$5.00', { selector: '.contribution-inline-editor strong' })).toBeTruthy()
+  expect(api.updateMyContribution).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: 'Edit your contribution' }))
+  const saveInput = screen.getByRole('spinbutton', { name: 'Your contribution' })
+  await user.clear(saveInput)
+  await user.type(saveInput, '12')
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }))
+
+  await waitFor(() => expect(api.updateMyContribution).toHaveBeenCalledWith(10, '12.00'))
+  expect(await screen.findByText('$12.00', { selector: '.contribution-inline-editor strong' })).toBeTruthy()
+  expect(screen.getByText('$12.00', { selector: '.share-grid strong' })).toBeTruthy()
+  expect(screen.getByText('$13.00', { selector: '.share-grid strong' })).toBeTruthy()
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('48')
+})
 
 test('owner can update cart notes', async () => {
   api.updateCartFields.mockResolvedValue({
@@ -960,3 +1104,78 @@ test.each(['Closed', 'Completed', 'Canceled'])(
     ).toBeNull()
   },
 )
+
+test('completing an open cart closes it before completing it', async () => {
+  const user = userEvent.setup()
+  api.getMyMessageCarts.mockResolvedValue([cart])
+  api.updateCartDetails
+    .mockResolvedValueOnce({ ...cart, status: 'Closed' })
+    .mockResolvedValueOnce({ ...cart, status: 'Completed' })
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: /Manage Cart/ }))
+  expect(screen.queryByRole('menuitem', { name: 'Close cart' })).toBeNull()
+  await user.click(screen.getByRole('menuitem', { name: 'Complete Cart' }))
+  expect(screen.getByText(/disables further messaging and payment confirmation/i)).toBeTruthy()
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Complete cart' }))
+
+  await waitFor(() => expect(api.updateCartDetails).toHaveBeenNthCalledWith(2, 10, { status: 'Completed' }))
+  expect(api.updateCartDetails).toHaveBeenNthCalledWith(1, 10, { status: 'Closed' })
+})
+
+test.each([
+  ['Closed', '2099-12-31T23:59:00Z'],
+  ['Active', '2000-01-01T00:00:00Z'],
+])('completes a %s cart directly without a close transition', async (status, deadline) => {
+  const user = userEvent.setup()
+  const target = { ...cart, status, deadline }
+  api.getMyMessageCarts.mockResolvedValue([target])
+  api.updateCartDetails.mockResolvedValue({ ...target, status: 'Completed' })
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: /Manage Cart/ }))
+  await user.click(screen.getByRole('menuitem', { name: 'Complete Cart' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Complete cart' }))
+
+  await waitFor(() => expect(api.updateCartDetails).toHaveBeenCalledExactlyOnceWith(10, { status: 'Completed' }))
+})
+
+test('keeps the cart Closed and allows retry when completion fails after closing', async () => {
+  const user = userEvent.setup()
+  api.getMyMessageCarts
+    .mockResolvedValueOnce([cart])
+    .mockResolvedValueOnce([cart])
+    .mockResolvedValue([{ ...cart, status: 'Closed' }])
+  api.updateCartDetails
+    .mockResolvedValueOnce({ ...cart, status: 'Closed' })
+    .mockRejectedValueOnce(new Error('Completion was rejected'))
+    .mockResolvedValueOnce({ ...cart, status: 'Completed' })
+
+  await openOwnedCartDetails()
+  await user.click(await screen.findByRole('button', { name: /Manage Cart/ }))
+  await user.click(screen.getByRole('menuitem', { name: 'Complete Cart' }))
+  const confirm = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Complete cart' })
+  await user.click(confirm())
+  expect(await screen.findByText(/closed but could not be completed/i)).toBeTruthy()
+  await user.click(confirm())
+
+  expect(api.updateCartDetails).toHaveBeenCalledTimes(3)
+  await waitFor(() => expect(api.updateCartDetails).toHaveBeenLastCalledWith(10, { status: 'Completed' }))
+  expect(api.updateCartDetails).toHaveBeenLastCalledWith(10, { status: 'Completed' })
+})
+
+test('Manage Cart dismisses with Escape and outside clicks', async () => {
+  const user = userEvent.setup()
+  await openOwnedCartDetails()
+  const trigger = await screen.findByRole('button', { name: /Manage Cart/ })
+
+  await user.click(trigger)
+  expect(screen.getByRole('menu', { name: 'Manage cart actions' })).toBeTruthy()
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+  await user.click(trigger)
+  await user.click(screen.getByRole('heading', { name: 'My Carts' }))
+  expect(screen.queryByRole('menu')).toBeNull()
+})

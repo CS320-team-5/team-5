@@ -4,7 +4,7 @@ import StatisticGrid from "./statisticGrid";
 
 export type CommunityActivitySummary = {
   hosted?: number;
-  ended?: number;
+  completed?: number;
   joined?: number;
   contributionCount?: number;
   averageContribution?: number | null;
@@ -22,7 +22,7 @@ export default function CommunityActivity({ activity, rating }: { activity?: Com
         { label: "Total Contributions", icon: Receipt, value: activity?.contributionCount, color: "lilac" },
         { label: "Average Contribution", icon: Coins, value: activity?.averageContribution == null ? null : currency.format(activity.averageContribution), color: "blue" },
         { label: "Total Carts Joined", icon: Users, value: activity?.joined, color: "blue" },
-        { label: "Ended Carts", icon: CircleCheck, value: activity?.ended, color: "peach" },
+        { label: "Completed Carts", icon: CircleCheck, value: activity?.completed, color: "peach" },
         { label: "Average Rating", icon: Star, value: formatProfileRating(rating), color: "cream" },
       ]} />
     </section>

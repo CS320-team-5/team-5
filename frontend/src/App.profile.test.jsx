@@ -37,7 +37,7 @@ test("a signed-out visitor sees public community activity without private accoun
       ? { userid: 42, name: "Avery Tran", location: "Amherst" }
       : path === "/api/reviews/42/ratings" ? [0, 0, 0, 3, 4]
       : path === "/api/reviews/42?page=1" ? { reviews: [], has_next: false }
-      : { hosted: 2, ended: 1, joined: 6, contribution_count: 8, average_contribution: 24.21 },
+      : { hosted: 2, ended: 3, completed: 1, joined: 6, contribution_count: 8, average_contribution: 24.21 },
   )));
   vi.stubGlobal("fetch", api);
 
@@ -48,7 +48,7 @@ test("a signed-out visitor sees public community activity without private accoun
   expect(screen.getByRole("heading", { name: "Community activity" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Reviews" })).toBeTruthy();
   expect((await screen.findByText("2")).closest("div").querySelector("dt").textContent).toContain("Total Carts Hosted");
-  expect(screen.getByText("1").closest("div").querySelector("dt").textContent).toContain("Ended Carts");
+  expect(screen.getByText("1").closest("div").querySelector("dt").textContent).toContain("Completed Carts");
   expect(await screen.findByText("7 reviews received")).toBeTruthy();
   expect(await screen.findByText("$24.21")).toBeTruthy();
   expect(screen.getByText("6").closest("div").querySelector("dt").textContent).toContain("Total Carts Joined");
@@ -80,7 +80,7 @@ test.each([42, 7])("public profile uses the same activity for signed-in viewers 
     "/api/user/me": { userid: accountUserId, name: "Signed in", location: "Private address" },
     "/api/reviews/42/ratings": [0, 0, 0, 3, 4],
     "/api/reviews/42?page=1": { reviews: [], has_next: false },
-    "/api/user/42/activity": { hosted: 4, ended: 2, joined: 0, contribution_count: 1, average_contribution: 34.68 },
+    "/api/user/42/activity": { hosted: 4, ended: 2, completed: 0, joined: 0, contribution_count: 1, average_contribution: 34.68 },
   };
   const api = vi.fn(async path => Response.json(fixtures[path]));
   vi.stubGlobal("fetch", api);
@@ -235,8 +235,11 @@ test("the private profile shows signed-in activity and changes the chart period"
   const fixtures = {
     "/api/user/me": { userid: 7, name: "RobertB", location: "Springfield" },
     "/api/message/carts": [cart],
+    "/api/user/me/activity": [
+      { cartid: 12, storeid: 3, owneruserid: 7, status: "Active", deadline: cart.deadline, participant_status: "Active", amountcontributed: "1.00", paymentconfirmed: true, joindate: "2026-12-03" },
+      { cartid: 13, storeid: 3, owneruserid: 42, status: "Completed", deadline: "2099-12-18T12:00:00Z", participant_status: "Inactive", amountcontributed: "42.50", paymentconfirmed: true, joindate: "2026-12-03" },
+    ],
     "/api/store": [{ storeid: 3, enterprisename: "Market" }],
-    "/api/cart/12/participants": [{ userid: 7, amountcontributed: "42.50", joindate: "2026-12-03" }],
     "/api/user/me/reputation": [0, 0, 0, 1, 4],
   };
   const api = vi.fn(async path => Response.json(fixtures[path]));
@@ -248,7 +251,7 @@ test("the private profile shows signed-in activity and changes the chart period"
   expect(await screen.findByRole("heading", { name: "RobertB" })).toBeTruthy();
   expect(screen.queryByRole("img", { name: "Verified user" })).toBeNull();
   expect((await screen.findByRole("link", { name: "View Cart #12" })).getAttribute("href")).toBe("/messages/12");
-  expect(screen.getByRole("row", { name: /Market #12 \$42\.50/ })).toBeTruthy();
+  expect(screen.getByRole("row", { name: /Market #13 \$42\.50/ })).toBeTruthy();
   expect(screen.getByText("5 reviews received")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Weekly" }));
   expect(screen.getByRole("button", { name: "Weekly" }).getAttribute("aria-pressed")).toBe("true");
@@ -262,27 +265,54 @@ test("the private profile shows the verified badge after six qualifying contribu
     cartid: index + 1,
     storeid: 3,
     owneruserid: 42,
-    status: "Active",
+    status: "Completed",
     deadline: "2099-12-17T12:00:00Z",
+    participant_status: "Inactive",
+    amountcontributed: "10.00",
+    paymentconfirmed: true,
+    joindate: "2026-12-03",
   }));
   const fixtures = {
     "/api/user/me": { userid: 7, name: "RobertB", location: "Springfield" },
     "/api/message/carts": carts,
+    "/api/user/me/activity": carts,
     "/api/store": [{ storeid: 3, enterprisename: "Market" }],
     "/api/user/me/reputation": [0, 0, 1, 0, 0],
   };
-  const api = vi.fn(async path => {
-    if (path.startsWith("/api/cart/") && path.endsWith("/participants")) {
-      return Response.json([{ userid: 7, amountcontributed: "10.00", joindate: "2026-12-03" }]);
-    }
-    return Response.json(fixtures[path]);
-  });
+  const api = vi.fn(async path => Response.json(fixtures[path]));
   vi.stubGlobal("fetch", api);
 
   openPage("/profile");
 
   expect(await screen.findByText("RobertB", { selector: "h1" })).toBeTruthy();
   expect(await screen.findByRole("img", { name: "Verified user" })).toBeTruthy();
+});
+
+test("the private profile counts future-deadline completed carts and ignores unconfirmed spending", async () => {
+  getSession.mockResolvedValue({ access_token: "test-token", user: { id: "account-id" } });
+  const fixtures = {
+    "/api/user/me": { userid: 2, name: "Vince Test", location: null },
+    "/api/message/carts": [],
+    "/api/user/me/activity": [{
+      cartid: 81, storeid: 3, owneruserid: 2, status: "Completed",
+      deadline: "2099-12-17T12:00:00Z", participant_status: "Inactive",
+      amountcontributed: "1.00", paymentconfirmed: false, joindate: "2026-12-03",
+    }],
+    "/api/store": [{ storeid: 3, enterprisename: "Market" }],
+    "/api/user/me/reputation": [],
+  };
+  vi.stubGlobal("fetch", vi.fn(async path => Response.json(fixtures[path])));
+
+  openPage("/profile");
+
+  expect(await screen.findByText("Vince Test", { selector: "h1" })).toBeTruthy();
+  const stat = (label) => screen.getByText(label).parentElement.querySelector("dd").textContent;
+  expect(stat("Total Spending")).toBe("$0.00");
+  expect(stat("Total Contributions")).toBe("0");
+  expect(stat("Total Carts Joined")).toBe("0");
+  expect(stat("Total Carts Hosted")).toBe("1");
+  expect(stat("Open Carts Hosted")).toBe("0");
+  expect(stat("Completed Carts")).toBe("1");
 });
 
 test("the private profile asks guests to log in before fetching activity", async () => {

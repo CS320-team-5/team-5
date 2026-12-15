@@ -460,6 +460,51 @@
   margin-block: 20px;
 }
 
+.messaging-page .contribution-inline-editor {
+  display: grid;
+  gap: 7px;
+}
+
+.messaging-page .contribution-inline-editor form {
+  margin: 0;
+}
+
+.messaging-page .contribution-inline-editor .cart-field-value {
+  justify-content: flex-start;
+}
+
+.messaging-page .contribution-cancel-button {
+  padding: 8px 11px;
+  border: 1px solid var(--control-border-color);
+  border-radius: 8px;
+  background: var(--surface-color);
+  color: var(--chat-text-color);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.messaging-page .contribution-cancel-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.messaging-page .pickup-location-field {
+  display: grid;
+  gap: 6px;
+}
+
+.messaging-page .pickup-current-value {
+  color: var(--chat-muted-text-color);
+  font-size: 11px;
+}
+
+.messaging-page .pickup-location-search {
+  display: grid;
+  gap: 5px;
+  color: var(--chat-muted-text-color);
+  font-size: 11px;
+}
+
 .messaging-page .contribution-form label {
   display: block;
   margin-bottom: 8px;
@@ -798,6 +843,99 @@
   align-items: center;
   gap: 8px;
   max-width: 280px;
+}
+
+.messaging-page .cart-manage-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.messaging-page .cart-manage-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-color);
+  color: var(--chat-text-color);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.messaging-page .cart-manage-trigger:hover,
+.messaging-page .cart-manage-trigger:focus-visible {
+  background: var(--surface-hover-color);
+}
+
+.messaging-page .cart-manage-trigger:focus-visible,
+.messaging-page .cart-manage-item:focus-visible {
+  outline: 2px solid var(--focus-ring-color, #15803d);
+  outline-offset: 2px;
+}
+
+.messaging-page .cart-manage-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  gap: 3px;
+  width: min(248px, calc(100vw - 40px));
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 11px;
+  background: var(--surface-color);
+  color: var(--chat-text-color);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
+}
+
+.messaging-page .cart-manage-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.messaging-page .cart-manage-item:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.messaging-page .cart-manage-item.is-complete {
+  background: #15803d;
+  color: #fff;
+}
+
+.messaging-page .cart-manage-item.is-neutral {
+  color: var(--chat-text-color);
+}
+
+.messaging-page .cart-manage-item.is-danger {
+  background: color-mix(in srgb, var(--danger-text-color, #b42318) 11%, var(--surface-color));
+  color: var(--danger-text-color, #b42318);
+}
+
+.messaging-page .cart-manage-item:disabled {
+  opacity: 0.62;
+  cursor: wait;
+}
+
+.messaging-page .cart-manage-divider {
+  height: 1px;
+  margin: 4px 5px;
+  background: var(--border-color);
 }
 
 .messaging-page .leave-cart-button {
@@ -1148,6 +1286,15 @@
     align-items: flex-start;
   }
 
+  .messaging-page .cart-heading-actions {
+    max-width: 100%;
+    gap: 6px;
+  }
+
+  .messaging-page .cart-manage-menu {
+    width: min(248px, calc(100vw - 32px));
+  }
+
   .messaging-page .selected-cart-heading h2 {
     font-size: 17px;
   }
@@ -1282,4 +1429,26 @@
 .messaging-page .cart-action-dialog .cart-dialog-error {
   margin-top: 12px;
   color: var(--error-text-color);
+}
+
+
+.messaging-page .conversation-list,
+.messaging-page .cart-list-group,
+.messaging-page .cart-list-group li {
+    min-width: 0;
+}
+
+.messaging-page .cart-list-group ul {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.messaging-page .conversation-button {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+.messaging-page .conversation-button > strong {
+    padding-right: 60px;
 }

@@ -1,12 +1,139 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Fuse from "fuse.js";
+import { Check, ChevronDown, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { DashboardContent } from "../components/dashboard/DashboardContent";
 import type { CartDetails } from "../types/cart";
 import { getActiveCart, toCard } from "../services/cart";
 import { getStoreTags, type StoreTag } from "../services/store";
 import {getPublicUser, getProfileRatingCounts } from "../services/user";
 
-type CartSort = "recommended" | "nearest" | "closing" | "rating" | "spots" ;
+type CartSort = "recommended" | "nearest" | "closing" | "rating" | "spots";
+
+const cartSortOptions: { value: CartSort; label: string }[] = [
+  { value: "recommended", label: "Recommended" },
+  { value: "nearest", label: "Nearest first" },
+  { value: "closing", label: "Closing soon" },
+  { value: "rating", label: "Highest rated" },
+  { value: "spots", label: "Most available spots" },
+];
+
+function CartSortDropdown({
+  value,
+  onChange,
+  locationAvailable,
+}: {
+  value: CartSort;
+  onChange: (value: CartSort) => void;
+  locationAvailable: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectedIndex = cartSortOptions.findIndex((option) => option.value === value);
+  const selectedOption = cartSortOptions[selectedIndex];
+
+  useEffect(() => {
+    if (!open) return;
+    const closeWhenOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeWhenOutside);
+    return () => document.removeEventListener("pointerdown", closeWhenOutside);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) optionRefs.current[selectedIndex]?.focus();
+  }, [open, selectedIndex]);
+
+  const enabledIndices = cartSortOptions
+    .map((option, index) => ({ option, index }))
+    .filter(({ option }) => option.value !== "nearest" || locationAvailable)
+    .map(({ index }) => index);
+
+  const moveFocus = (currentIndex: number, direction: 1 | -1) => {
+    const position = enabledIndices.indexOf(currentIndex);
+    const nextPosition = (position + direction + enabledIndices.length) % enabledIndices.length;
+    optionRefs.current[enabledIndices[nextPosition]]?.focus();
+  };
+
+  return (
+    <div
+      className="cart-sort-select"
+      ref={rootRef}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          setOpen(false);
+          triggerRef.current?.focus();
+        }
+      }}
+    >
+      <button
+        className="cart-sort-trigger"
+        type="button"
+        ref={triggerRef}
+        aria-label={`Sort by: ${selectedOption.label}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls="cart-sort-options"
+        onClick={() => setOpen((wasOpen) => !wasOpen)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+      >
+        <span>{selectedOption.label}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          className="cart-sort-options"
+          id="cart-sort-options"
+          role="listbox"
+          aria-label="Sort options"
+        >
+          {cartSortOptions.map((option, index) => {
+            const disabled = option.value === "nearest" && !locationAvailable;
+            return (
+              <button
+                className="cart-sort-option"
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={value === option.value}
+                disabled={disabled}
+                ref={(element) => { optionRefs.current[index] = element; }}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    moveFocus(index, event.key === "ArrowDown" ? 1 : -1);
+                  } else if (event.key === "Home" || event.key === "End") {
+                    event.preventDefault();
+                    const targetIndex = event.key === "Home"
+                      ? enabledIndices[0]
+                      : enabledIndices[enabledIndices.length - 1];
+                    optionRefs.current[targetIndex]?.focus();
+                  }
+                }}
+              >
+                <span>{option.label}</span>
+                {value === option.value && <Check size={15} aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 type BrowseLocation = {
   latitude: number;
@@ -286,6 +413,7 @@ function DashboardPage() {
               aria-controls="cart-filter-panel"
               onClick={() => setFiltersOpen((previous) => !previous)}
             >
+              <SlidersHorizontal size={15} aria-hidden="true" />
               Filters
             </button>
           </div>
@@ -420,6 +548,30 @@ function DashboardPage() {
                   </>
                 )}
               </div>
+              {(
+                query ||
+                selectedTagId !== null ||
+                minimumRating !== 0 ||
+                maximumDistance !== null ||
+                sortBy !== "recommended"
+              ) && (
+                <div className="browse-filter-actions">
+                  <button
+                    className="browse-clear-filters"
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setSelectedTagId(null);
+                      setMinimumRating(0);
+                      setMaximumDistance(null);
+                      setSortBy("recommended");
+                    }}
+                  >
+                    <RotateCcw size={14} aria-hidden="true" />
+                    Clear filters
+                  </button>
+                </div>
+              )}
             </section>
           )}
           {selectedTag && (
@@ -438,50 +590,16 @@ function DashboardPage() {
                     ? results.length === 0
                       ? "No active carts right now."
                       : "No carts match your search."
-                    : `${visibleCarts.length} active carts found.`}
+                    : `${visibleCarts.length} active cart${visibleCarts.length === 1 ? "" : "s"} found.`}
             </p>
             <div className="browse-result-actions">
-              {(
-                query ||
-                selectedTagId !== null ||
-                minimumRating !== 0 ||
-                maximumDistance !== null ||
-                sortBy !== "recommended"
-              ) && (
-                <button
-                  className="browse-text-button"
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setSelectedTagId(null);
-                    setMinimumRating(0);
-                    setMaximumDistance(null);
-                    setSortBy("recommended");
-                  }}
-                >
-                  Clear filters
-                </button>
-              )}
               <div className="cart-sort-row">
-                <label className="browse-sr-only" htmlFor="cart-sort">
-                  Sort by
-                </label>
-
-                <select
-                  id="cart-sort"
+                <span className="browse-sort-label">Sort by</span>
+                <CartSortDropdown
                   value={sortBy}
-                  onChange={(event) =>
-                    setSortBy(event.target.value as CartSort)
-                  }
-                >
-                  <option value="recommended">Recommended</option>
-                  <option value="nearest" disabled={!browseLocation}>
-                    Nearest first
-                  </option>
-                  <option value="closing">Closing soon</option>
-                  <option value="rating">Highest rated</option>
-                  <option value="spots">Most available spots</option>
-                </select>
+                  onChange={setSortBy}
+                  locationAvailable={Boolean(browseLocation)}
+                />
               </div>
             </div>
           </div>
