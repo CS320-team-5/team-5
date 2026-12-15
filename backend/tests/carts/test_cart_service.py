@@ -230,6 +230,81 @@ def test_owner_can_change_title(full_cart, session):
         {"p_cartid": 1, "p_title": "New title"},
     )
 
+
+@pytest.mark.parametrize("capacity", [5, 2])
+def test_owner_can_change_cart_capacity(full_cart, session, capacity):
+    updated = full_cart.model_copy(update={"max_participant_count": capacity})
+    session.db.rpc.return_value.execute.return_value.data = [
+        updated.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(
+        body=CartUpdate(max_participant_count=capacity),
+        cart_id=1,
+        session=session,
+    )
+
+    assert result.max_participant_count == capacity
+    session.db.rpc.assert_called_once_with(
+        "update_cart_capacity",
+        {"p_cartid": 1, "p_max_participant_count": capacity},
+    )
+
+
+def test_capacity_cannot_be_null_or_combined_with_another_edit(full_cart, session):
+    with pytest.raises(HTTPException) as null_error:
+        cart_service.update_cart(
+            body=CartUpdate(max_participant_count=None), cart_id=1, session=session
+        )
+    assert null_error.value.status_code == 422
+
+    with pytest.raises(HTTPException) as combined_error:
+        cart_service.update_cart(
+            body=CartUpdate(max_participant_count=5, title="New title"),
+            cart_id=1,
+            session=session,
+        )
+    assert combined_error.value.status_code == 422
+    session.db.rpc.assert_not_called()
+
+
+def test_capacity_change_is_owner_only(full_cart, session):
+    session.user_id = 2
+    with pytest.raises(HTTPException) as error:
+        cart_service.update_cart(
+            body=CartUpdate(max_participant_count=5), cart_id=1, session=session
+        )
+    assert error.value.status_code == 403
+    assert error.value.detail == "Only the owner can change this cart"
+    session.db.rpc.assert_not_called()
+
+
+def test_capacity_change_rejects_expired_cart(full_cart, session, monkeypatch):
+    expired = full_cart.model_copy(update={"deadline": FIXED_NOW - timedelta(seconds=1)})
+    monkeypatch.setattr(cart_service, "find_cart", lambda db, cart_id: expired)
+    with pytest.raises(HTTPException) as error:
+        cart_service.update_cart(
+            body=CartUpdate(max_participant_count=5), cart_id=1, session=session
+        )
+    assert error.value.status_code == 409
+    assert error.value.detail == "Only open carts can be edited"
+    session.db.rpc.assert_not_called()
+
+
+def test_capacity_below_active_count_returns_meaningful_conflict(full_cart, session):
+    session.db.rpc.return_value.execute.side_effect = APIError({
+        "code": "P0001",
+        "message": "Capacity cannot be below the active participant count (3)",
+        "details": None,
+        "hint": None,
+    })
+    with pytest.raises(HTTPException) as error:
+        cart_service.update_cart(
+            body=CartUpdate(max_participant_count=2), cart_id=1, session=session
+        )
+    assert error.value.status_code == 409
+    assert error.value.detail == "Capacity cannot be below the active participant count (3)"
+
 def test_owner_can_transfer_cart(full_cart, session):
     updated = full_cart.model_copy(update={"owneruserid": 8})
     session.db.rpc.return_value.execute.return_value.data = [

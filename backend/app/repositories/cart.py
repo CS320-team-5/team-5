@@ -136,6 +136,14 @@ def update_cart_minimum(db: Client, cart_id: int, minimumamount: str):
         })
     )
 
+def update_cart_capacity(db: Client, cart_id: int, max_participant_count: int):
+    return execute_query(
+        db.rpc("update_cart_capacity", {
+            "p_cartid": cart_id,
+            "p_max_participant_count": max_participant_count,
+        })
+    )
+
 def transfer_cart_ownership(
     db: Client,
     cart_id: int,

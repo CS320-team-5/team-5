@@ -32,3 +32,22 @@ def test_transfer_cart_ownership_route(authenticated_client, full_cart, monkeypa
 
     assert response.status_code == 200
     assert response.json()["owneruserid"] == 8
+
+
+def test_update_cart_capacity_uses_existing_patch_route(
+    authenticated_client, full_cart, monkeypatch
+):
+    updated = full_cart.model_copy(update={"max_participant_count": 5})
+    monkeypatch.setattr(
+        cart_module.cart_service,
+        "update_cart",
+        lambda body, cart_id, session: updated,
+    )
+
+    response = authenticated_client.patch(
+        "/api/cart/1",
+        json={"max_participant_count": 5},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["max_participant_count"] == 5

@@ -1,0 +1,11 @@
+-- Documentation record only: this is not an executable migration.
+--
+-- public.get_public_user_activity(integer) was updated manually in the live
+-- Supabase database and verified. Its signature and return types are
+-- unchanged. The updated behavior includes historical participation rows,
+-- counts carts as ended when their status is Closed, Completed, or Canceled,
+-- or their deadline has elapsed, and counts only positive, confirmed
+-- contributions in Completed carts.
+--
+-- The exact live function body could not be retrieved through an available
+-- read-only definition interface. No SQL was executed to produce this record.

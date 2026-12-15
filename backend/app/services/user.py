@@ -96,13 +96,19 @@ def get_public_user(db: Client, user_id: int) -> UserPublic:
     return UserPublic.model_validate(row)
 
 
-def get_public_user_activity(db: Client, user_id: int) -> PublicUserActivity:
+def get_public_user_activity(
+    db: Client, user_id: int, completed_activity_db: Client | None = None
+) -> PublicUserActivity:
     try:
         row = user_repository.get_public_user_activity(db, user_id)
+        completed = user_repository.get_public_completed_cart_count(
+            completed_activity_db or db, user_id
+        )
     except (APIError, RequestError) as error:
         _raise_database_error(error)
     if row is None:
         raise HTTPException(status_code=404, detail="User activity not found")
+    row["completed"] = completed
     return PublicUserActivity.model_validate(row)
 
 

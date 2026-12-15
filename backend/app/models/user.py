@@ -35,9 +35,14 @@ class PublicUserActivity(BaseModel):
     average_contribution: float | None
     hosted: int | None = None
     ended: int | None = None
+    completed: int | None = None
 
 
 class UserCartActivity(BaseModel):
+    """Cart fields and only the authenticated user's own participation record."""
+
+    model_config = ConfigDict(extra="forbid")
+
     cartid: int
     status: CartStatus
     deadline: AwareDatetime

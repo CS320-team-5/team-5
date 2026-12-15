@@ -59,6 +59,7 @@ class CartUpdate(BaseModel):
     deadline: AwareDatetime | None = None
     status: CartTransition | None = None
     minimumamount: Decimal | None = Field(default=None,gt=0,max_digits=10,decimal_places=2,)
+    max_participant_count: int | None = Field(default=None, ge=2, le=10)
 
     @model_validator(mode="after")
     def pickup_coordinates_are_updated_as_a_pair(self):
