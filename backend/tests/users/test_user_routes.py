@@ -16,6 +16,30 @@ def test_get_current_user(authenticated_client, user_session, user_row, monkeypa
     get_user.assert_called_once_with(user_session.db, user_session.user_id)
 
 
+def test_get_current_user_activity(
+    authenticated_client, user_session, monkeypatch
+):
+    activity = [{
+        "cartid": 15,
+        "status": "Completed",
+        "deadline": "2025-01-04T12:00:00Z",
+        "owneruserid": 8,
+        "storeid": 4,
+        "participant_status": "Inactive",
+        "amountcontributed": "25.00",
+        "paymentconfirmed": True,
+        "joindate": "2025-01-03",
+    }]
+    get_activity = MagicMock(return_value=activity)
+    monkeypatch.setattr(user_router.user_service, "get_user_activity", get_activity)
+
+    response = authenticated_client.get("/api/user/me/activity")
+
+    assert response.status_code == 200
+    assert response.json() == activity
+    get_activity.assert_called_once_with(user_session.db, user_session.user_id)
+
+
 def test_get_user(client, fake_db, monkeypatch):
     app.dependency_overrides[get_supabase] = lambda: fake_db
     get_user = MagicMock(return_value={
@@ -98,6 +122,11 @@ def test_update_current_user_rejects_userid(authenticated_client, monkeypatch):
 
 def test_get_current_user_requires_auth(client):
     response = client.get("/api/user/me")
+    assert response.status_code == 401
+
+
+def test_get_current_user_activity_requires_auth(client):
+    response = client.get("/api/user/me/activity")
     assert response.status_code == 401
 
 
