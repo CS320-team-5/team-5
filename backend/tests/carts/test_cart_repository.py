@@ -11,3 +11,24 @@ def test_find_cart_returns_none_when_missing(fake_db):
     result = cart_repository.find_cart(fake_db, cart_id=999)
 
     assert result is None
+
+
+@pytest.mark.parametrize(("method", "function", "params"), [
+    ("update_cart_title", "update_cart_title", {"p_cartid": 7, "p_title": "Dinner"}),
+    ("update_cart_minimum", "update_cart_minimum", {"p_cartid": 7, "p_minimumamount": "40.00"}),
+    ("transfer_cart_ownership", "transfer_cart_ownership", {
+        "p_cartid": 7, "p_new_owner_userid": 8,
+    }),
+])
+def test_cart_edit_repositories_call_guarded_functions(
+    fake_db, method, function, params
+):
+    repo_method = getattr(cart_repository, method)
+    if method == "update_cart_title":
+        repo_method(fake_db, 7, "Dinner")
+    elif method == "update_cart_minimum":
+        repo_method(fake_db, 7, "40.00")
+    else:
+        repo_method(fake_db, 7, 8)
+
+    fake_db.rpc.assert_called_once_with(function, params)

@@ -97,3 +97,22 @@ def leave_cart(
         .data
     )
     return rows[0] if rows else None
+
+
+def kick_participant(
+    db: Client,
+    cart_id: int,
+    participant_user_id: int,
+) -> dict | None:
+    rows = (
+        db.rpc(
+            "kick_cart_participant",
+            {
+                "p_cartid": cart_id,
+                "p_participant_userid": participant_user_id,
+            },
+        )
+        .execute()
+        .data
+    )
+    return rows[0] if rows else None

@@ -120,6 +120,34 @@ def update_cart(
         db.rpc("update_cart_with_rules", params)
     )
 
+def update_cart_title(db: Client, cart_id: int, title: str):
+    return execute_query(
+        db.rpc("update_cart_title", {
+            "p_cartid": cart_id,
+            "p_title": title,
+        })
+    )
+
+def update_cart_minimum(db: Client, cart_id: int, minimumamount: str):
+    return execute_query(
+        db.rpc("update_cart_minimum", {
+            "p_cartid": cart_id,
+            "p_minimumamount": minimumamount,
+        })
+    )
+
+def transfer_cart_ownership(
+    db: Client,
+    cart_id: int,
+    new_owner_userid: int,
+):
+    return execute_query(
+        db.rpc("transfer_cart_ownership", {
+            "p_cartid": cart_id,
+            "p_new_owner_userid": new_owner_userid,
+        })
+    )
+
 def delete_cart(
     db: Client,
     cart_id: int,

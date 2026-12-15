@@ -78,3 +78,19 @@ def test_leave_cart_calls_database_function(fake_db, participant_row):
 def test_leave_cart_returns_none_when_empty(fake_db):
     fake_db.rpc.return_value.execute.return_value.data = []
     assert repository.leave_cart(fake_db, 1) is None
+
+
+def test_kick_participant_calls_database_function(fake_db, participant_row):
+    row = {**participant_row, "userid": 2, "status": "Inactive"}
+    fake_db.rpc.return_value.execute.return_value.data = [row]
+
+    assert repository.kick_participant(fake_db, 1, 2) == row
+    fake_db.rpc.assert_called_once_with(
+        "kick_cart_participant",
+        {"p_cartid": 1, "p_participant_userid": 2},
+    )
+
+
+def test_kick_participant_returns_none_when_empty(fake_db):
+    fake_db.rpc.return_value.execute.return_value.data = []
+    assert repository.kick_participant(fake_db, 1, 2) is None

@@ -5,9 +5,11 @@ import { MemoryRouter, Routes, Route } from 'react-router'
 import { beforeEach, afterEach, test, expect, vi } from 'vitest'
 import MessagingPage from './MessagingPage'
 import * as api from '../services/message'
+import { createStoreTag, getStoreTags } from '../services/store'
 
 vi.mock('../services/message', () => ({
   confirmCartPayment: vi.fn(),
+  leaveCart: vi.fn(),
   getMyProfile: vi.fn(),
   getMyMessageCarts: vi.fn(),
   getCartMembers: vi.fn(),
@@ -18,8 +20,14 @@ vi.mock('../services/message', () => ({
   getCartMessagePage: vi.fn(),
   updateCartMessage: vi.fn(),
   deleteCartMessage: vi.fn(),
-  leaveCart: vi.fn(),
-  cancelCart: vi.fn(),
+  updateCartFields: vi.fn(),
+  transferCartOwner: vi.fn(),
+  kickCartParticipant: vi.fn(),
+}))
+
+vi.mock('../services/store', () => ({
+  createStoreTag: vi.fn(),
+  getStoreTags: vi.fn(),
 }))
 
 vi.mock('../components/AppHomeLink', () => ({
@@ -28,6 +36,7 @@ vi.mock('../components/AppHomeLink', () => ({
 
 const cart = {
   cartid: 10,
+  storeid: 3,
   owneruserid: 7,
   status: 'Active',
   deadline: '2099-12-31T23:59:00Z',
@@ -68,21 +77,26 @@ beforeEach(() => {
     items: await api.getCartMessages(id),
     next_cursor: null,
 }))
+  getStoreTags.mockResolvedValue([
+    { storeid: 3, enterprisename: 'DoorDash', active_cart_count: 1 },
+    { storeid: 8, enterprisename: 'Target', active_cart_count: 1 },
+  ])
 })
 
-afterEach(() => { cleanup(); vi.useRealTimers() })
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 async function saveSixDollars() {
   const user = userEvent.setup()
   render(
-    <MemoryRouter initialEntries={['/messages/10']}>
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
       <Routes>
         <Route path="/messages/:cartId" element={<MessagingPage />} />
       </Routes>
     </MemoryRouter>
-  )
-  await user.click(
-    await screen.findByRole('button', { name: 'Edit contribution' })
   )
   const input = await screen.findByLabelText('Your contribution')
   await waitFor(() => {
@@ -96,20 +110,263 @@ async function saveSixDollars() {
   )
 }
 
+test('leaves the cart through the participant API', async () => {
+  const user = userEvent.setup()
+  api.leaveCart.mockResolvedValue(null)
+  api.getMyMessageCarts
+    .mockResolvedValueOnce([cart])
+    .mockResolvedValue([])
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId?" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  await user.click(await screen.findByRole('button', { name: 'Leave cart' }))
+
+  await waitFor(() => {
+    expect(api.leaveCart).toHaveBeenCalledWith(10)
+  })
+})
+
+test('owner can edit the cart name and target minimum', async () => {
+  const user = userEvent.setup()
+  api.updateCartFields
+    .mockResolvedValueOnce({ ...cart, title: 'Updated cart' })
+    .mockResolvedValueOnce({ ...cart, title: 'Updated cart', minimumamount: '40.00' })
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  await user.click(await screen.findByRole('button', { name: 'Edit cart name' }))
+  const nameInput = screen.getByRole('textbox', { name: 'Cart name' })
+  await user.clear(nameInput)
+  await user.type(nameInput, 'Updated cart')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(api.updateCartFields).toHaveBeenNthCalledWith(1, 10, { title: 'Updated cart' })
+  expect(await screen.findByRole('heading', { name: 'Updated cart' })).toBeTruthy()
+
+  await user.click(screen.getByRole('button', { name: 'Edit target minimum' }))
+  const minimumInput = screen.getByRole('spinbutton', { name: 'Target minimum' })
+  await user.clear(minimumInput)
+  await user.type(minimumInput, '40')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(api.updateCartFields).toHaveBeenNthCalledWith(2, 10, { minimumamount: '40' })
+})
+
+test('owner can change the store or service tag', async () => {
+  const user = userEvent.setup()
+  api.updateCartFields.mockResolvedValue({ ...cart, storeid: 8 })
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const editStoreButton = await screen.findByRole('button', { name: 'Edit store or service tag' })
+  await waitFor(() => expect(editStoreButton.disabled).toBe(false))
+  await user.click(editStoreButton)
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Store or service tag' }),
+    '8'
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(api.updateCartFields).toHaveBeenCalledWith(10, { storeid: 8 })
+  expect(await screen.findByText('Target')).toBeTruthy()
+})
+
+test('owner can create and assign a custom store or service tag', async () => {
+  const user = userEvent.setup()
+  createStoreTag.mockResolvedValue({
+    storeid: 11,
+    enterprisename: 'Local Market',
+    active_cart_count: 0,
+  })
+  api.updateCartFields.mockResolvedValue({ ...cart, storeid: 11 })
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const editStoreButton = await screen.findByRole('button', { name: 'Edit store or service tag' })
+  await waitFor(() => expect(editStoreButton.disabled).toBe(false))
+  await user.click(editStoreButton)
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Store or service tag' }),
+    'other'
+  )
+  await user.type(screen.getByRole('textbox', { name: 'New store or service tag' }), 'Local Market')
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(createStoreTag).toHaveBeenCalledWith('Local Market')
+  expect(api.updateCartFields).toHaveBeenCalledWith(10, { storeid: 11 })
+  expect(await screen.findByText('Local Market')).toBeTruthy()
+})
+
+test('owner can transfer ownership to an active cart participant', async () => {
+  const user = userEvent.setup()
+  api.getCartMembers.mockResolvedValue([
+    participant,
+    { ...participant, userid: 8, amountcontributed: '10.00' },
+  ])
+  api.getPublicUser.mockResolvedValue({ name: 'Other User' })
+  api.transferCartOwner.mockResolvedValue({ ...cart, owneruserid: 8 })
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  await user.click(await screen.findByRole('button', { name: 'Edit cart owner' }))
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'New cart owner' }),
+    '8'
+  )
+  await user.click(screen.getByRole('button', { name: 'Transfer' }))
+
+  await waitFor(() => {
+    expect(api.transferCartOwner).toHaveBeenCalledWith(10, '8')
+  })
+})
+
+test('switches between cart overview and conversation views', async () => {
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  expect(await screen.findByRole('heading', { name: 'Cart setup' })).toBeTruthy()
+  const setupGrid = document.querySelector('.cart-details .setup-grid')
+  expect(setupGrid.textContent).toContain('Cart nameCart #10')
+  expect(setupGrid.textContent).toContain('Cart ownerTest User')
+  await user.click(screen.getByRole('button', { name: 'Open messages' }))
+  expect(await screen.findByRole('heading', { name: 'Conversation for Cart #10' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Cart details' }))
+  expect(await screen.findByRole('heading', { name: 'Cart setup' })).toBeTruthy()
+})
+
+test('links cart members, the owner, and message authors to their profiles', async () => {
+  const user = userEvent.setup()
+  api.getCartMembers.mockResolvedValue([
+    participant,
+    { ...participant, userid: 8, amountcontributed: '10.00' },
+  ])
+  api.getPublicUser.mockResolvedValue({ name: 'Other User' })
+  api.getCartMessages.mockResolvedValue([{
+    messageid: 55,
+    cartid: 10,
+    userid: 8,
+    messagetext: 'Hello',
+    timestamp: '2026-12-14T16:00:00Z',
+  }])
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const ownerLink = await screen.findByRole('link', { name: 'Test User' })
+  expect(ownerLink.getAttribute('href')).toBe('/profile/7')
+  const memberLink = await screen.findByRole('link', { name: "View Other User's profile" })
+  expect(memberLink.getAttribute('href')).toBe('/profile/8')
+
+  await user.click(screen.getByRole('button', { name: 'Open messages' }))
+  const authorLinks = await screen.findAllByRole('link', { name: "View Other User's profile" })
+  expect(authorLinks).toHaveLength(2)
+  expect(authorLinks.every(link => link.getAttribute('href') === '/profile/8')).toBe(true)
+})
+
+test('groups closed carts in a collapsible section below owned and joined', async () => {
+  const user = userEvent.setup()
+  api.getMyMessageCarts.mockResolvedValue([
+    cart,
+    { ...cart, cartid: 11, status: 'Closed' },
+    { ...cart, cartid: 12, owneruserid: 8, status: 'Canceled' },
+    { ...cart, cartid: 13, owneruserid: 8 },
+  ])
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  expect(
+    await screen.findByRole('heading', { name: /^Owned.*1$/ }),
+  ).toBeTruthy()
+  expect(
+    screen.getByRole('heading', { name: /^Joined.*1$/ }),
+  ).toBeTruthy()
+  const closedSummary = screen.getByText(/^Closed.*2$/)
+  expect(closedSummary.closest('details').open).toBe(false)
+  await user.click(closedSummary)
+  expect(await screen.findByRole('button', { name: /Cart #11/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Cart #12/ })).toBeTruthy()
+})
+
+test('cart owner can kick an active participant and refresh the collected total', async () => {
+  const user = userEvent.setup()
+  api.getMyMessageCarts
+    .mockResolvedValueOnce([{ ...cart, currentamount: '15.00' }])
+    .mockResolvedValue([{ ...cart, currentamount: '5.00' }])
+  api.getCartMembers.mockResolvedValue([
+    participant,
+    { ...participant, userid: 8, amountcontributed: '10.00' },
+  ])
+  api.getPublicUser.mockResolvedValue({ name: 'Other User' })
+  api.kickCartParticipant.mockResolvedValue(null)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const kickButton = await screen.findByRole('button', { name: 'Kick Other User' })
+  expect(document.querySelectorAll('.share-grid > div')[1].textContent).toContain('$15.00')
+  await user.click(kickButton)
+
+  await waitFor(() => {
+    expect(api.kickCartParticipant).toHaveBeenCalledWith(10, 8)
+    expect(document.querySelectorAll('.share-grid > div')[1].textContent).toContain('$5.00')
+  })
+  expect(screen.queryByText('Other User')).toBeNull()
+})
+
 test('saves the contribution and updates the total', async () => {
-  api.updateMyContribution.mockResolvedValue({...participant, amountcontributed: '6.00',})
+  api.updateMyContribution.mockResolvedValue({
+    ...participant,
+    amountcontributed: '6.00',
+  })
   api.getMyMessageCarts
     .mockResolvedValue([{ ...cart, currentamount: '6.00' }])
     .mockResolvedValueOnce([cart])
   await saveSixDollars()
   expect(
-    await screen.findByText('$6.00', { selector: '.cart-total' })
+    await screen.findByText('$6.00', {
+      selector: '.share-grid strong',
+    }),
   ).toBeTruthy()
-  expect(screen.queryByLabelText('Your contribution')).toBeNull()
   expect(
-    screen.getByRole('button', { name: 'Edit contribution' })
-  ).toBeTruthy()
-  expect(api.updateMyContribution).toHaveBeenCalledWith(10, '6.00')
+    Number(screen.getByLabelText('Your contribution').value),
+  ).toBe(6)
+  expect(api.updateMyContribution)
+    .toHaveBeenCalledWith(10, '6.00')
 })
 
 test('shows an error when saving fails', async () => {
@@ -117,7 +374,7 @@ test('shows an error when saving fails', async () => {
   await saveSixDollars()
   expect(await screen.findByText('Save failed')).toBeTruthy()
   expect(
-    screen.getByText('$5.00', { selector: '.cart-total' })
+    screen.getByText('$5.00', { selector: '.share-grid strong' })
   ).toBeTruthy()
 })
 
@@ -158,17 +415,13 @@ test('keeps contribution feedback with the cart that started the save', async ()
   api.updateMyContribution.mockReturnValue(new Promise(resolve => { finishSave = resolve }))
   const user = userEvent.setup()
   render(
-    <MemoryRouter initialEntries={['/messages/10']}>
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
       <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
     </MemoryRouter>
-  )
-  await user.click(
-    await screen.findByRole('button', { name: 'Edit contribution' })
   )
   fireEvent.change(await screen.findByLabelText('Your contribution'), { target: { value: '6.00' } })
   await user.click(screen.getByRole('button', { name: 'Save contribution' }))
   await user.click(await screen.findByRole('button', { name: /Cart #11/ }))
-  await user.click(await screen.findByRole('button', { name: 'Edit contribution' }))
   expect(screen.getByRole('button', { name: 'Save contribution' }).textContent).toContain('Save contribution')
   expect(screen.getByRole('button', { name: 'Save contribution' }).disabled).toBe(false)
   await act(async () => finishSave({ ...participant, amountcontributed: '6.00' }))
@@ -240,7 +493,8 @@ test('keeps the submitted and newly typed drafts with their cart after a deferre
 
   await user.type(input, 'new draft')
   await user.click(await screen.findByRole('button', { name: /Cart #11/ }))
-  expect(await screen.findByRole('heading', { name: 'Cart #11 Group Chat' })).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Open messages' }))
+  expect(await screen.findByRole('heading', { name: 'Conversation for Cart #11' })).toBeTruthy()
   expect(screen.queryByText('submitted message')).toBeNull()
 
   await act(async () => finishSend({
@@ -253,6 +507,7 @@ test('keeps the submitted and newly typed drafts with their cart after a deferre
   expect(screen.queryByText('submitted message')).toBeNull()
 
   await user.click(screen.getByRole('button', { name: /Cart #10/ }))
+  await user.click(screen.getByRole('button', { name: 'Open messages' }))
   expect(await screen.findByText('submitted message')).toBeTruthy()
   expect(screen.getByRole('textbox', { name: 'Message' }).value).toBe('new draft')
 })
@@ -306,7 +561,7 @@ test('a participant refresh started before a contribution save cannot overwrite 
     .mockResolvedValue([{ ...cart, currentamount: '6.00' }])
   vi.useFakeTimers()
   render(
-    <MemoryRouter initialEntries={['/messages/10']}>
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
       <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
     </MemoryRouter>
   )
@@ -321,16 +576,12 @@ test('a participant refresh started before a contribution save cannot overwrite 
     await Promise.resolve(); await Promise.resolve()
   })
   expect(api.getCartMembers).toHaveBeenCalledTimes(2)
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Edit contribution' })
-  )
   fireEvent.change(screen.getByLabelText('Your contribution'), { target: { value: '6.00' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save contribution' }))
   await act(async () => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
     await Promise.resolve(); await Promise.resolve()
   })
-  fireEvent.click(screen.getByRole('button', { name: 'Edit contribution' }))
   expect(screen.getByLabelText('Your contribution').value).toBe('6.00')
   expect(screen.getByRole('button', { name: 'Confirm Payment' })).toBeTruthy()
 
@@ -352,7 +603,7 @@ test('a participant refresh started before payment confirmation cannot overwrite
   })
   vi.useFakeTimers()
   render(
-    <MemoryRouter initialEntries={['/messages/10']}>
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
       <Routes><Route path="/messages/:cartId" element={<MessagingPage />} /></Routes>
     </MemoryRouter>
   )
@@ -492,28 +743,14 @@ test.each(['edit', 'delete'])(
   }
 )
 
-const cartActions = [
-  {
-    kind: 'cancel',
-    button: 'Cancel Cart',
-    title: 'Cancel this cart?',
-    owneruserid: 7,
-  },
-  {
-    kind: 'leave',
-    button: 'Leave Cart',
-    title: 'Leave this cart?',
-    owneruserid: 99,
-  },
+const leavingUsers = [
+  { role: 'owner', owneruserid: 7 },
+  { role: 'participant', owneruserid: 99 },
 ]
 
-async function openCartAction(action) {
-  const user = userEvent.setup()
-  api.getMyMessageCarts.mockResolvedValue([
-    { ...cart, owneruserid: action.owneruserid },
-  ])
+async function openLeaveDetails(owneruserid) {
   render(
-    <MemoryRouter initialEntries={['/messages/10']}>
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
       <Routes>
         <Route
           path="/messages/:cartId?"
@@ -522,105 +759,204 @@ async function openCartAction(action) {
       </Routes>
     </MemoryRouter>,
   )
-  await user.click(
-    await screen.findByRole('button', { name: action.button }),
-  )
-  const dialog = await screen.findByRole('dialog', {
-    name: action.title,
-  })
-  return { user, dialog }
+
+  return screen.findByRole('button', { name: 'Leave cart' })
 }
 
-test.each(cartActions)(
-  '$kind: going back makes no API request',
-  async action => {
-    const { user, dialog } = await openCartAction(action)
+test.each(leavingUsers)(
+  '$role can decline leaving without an API request',
+  async ({ owneruserid }) => {
+    api.getMyMessageCarts.mockResolvedValue([
+      { ...cart, owneruserid },
+    ])
+
+    const confirmation = vi.spyOn(window, 'confirm')
+      .mockReturnValue(false)
+
+    const user = userEvent.setup()
+    const button = await openLeaveDetails(owneruserid)
+    await user.click(button)
+
+    expect(confirmation).toHaveBeenCalled()
     expect(api.leaveCart).not.toHaveBeenCalled()
-    expect(api.cancelCart).not.toHaveBeenCalled()
-    await user.click(
-      within(dialog).getByRole('button', { name: 'Go back' }),
-    )
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(api.leaveCart).not.toHaveBeenCalled()
-    expect(api.cancelCart).not.toHaveBeenCalled()
-    expect(
-      screen.getByRole('button', { name: action.button }),
-    ).toBeTruthy()
+    expect(button.disabled).toBe(false)
   },
 )
 
-test.each(cartActions)(
-  '$kind: confirming updates My Carts',
-  async action => {
-    const request = action.kind === 'cancel'
-      ? api.cancelCart
-      : api.leaveCart
-    request.mockResolvedValue(
-      action.kind === 'cancel'
-        ? { ...cart, status: 'Canceled' }
-        : undefined,
-    )
-    const { user, dialog } = await openCartAction(action)
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: action.button,
-      }),
-    )
+test.each(leavingUsers)(
+  '$role can leave and the cart is removed from the list',
+  async ({ owneruserid }) => {
+    api.getMyMessageCarts
+      .mockResolvedValueOnce([{ ...cart, owneruserid }])
+      .mockResolvedValue([])
+
+    api.leaveCart.mockResolvedValue(null)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    const user = userEvent.setup()
+    const button = await openLeaveDetails(owneruserid)
+    await user.click(button)
+
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull()
-    })
-    expect(request).toHaveBeenCalledExactlyOnceWith(10)
-    const sidebar = screen.getByRole('complementary', {
-      name: 'My Carts',
-    })
-    if (action.kind === 'cancel') {
+      expect(api.leaveCart).toHaveBeenCalledExactlyOnceWith(10)
       expect(
-        within(sidebar).getByRole('button', {
-          name: /Cart #10/,
-        }).textContent,
-      ).toContain('Canceled')
-      expect(screen.queryByLabelText('Message')).toBeNull()
-    } else {
-      expect(
-        within(sidebar).queryByRole('button', {
-          name: /Cart #10/,
-        }),
+        screen.queryByRole('button', { name: /Cart #10/ }),
       ).toBeNull()
-    }
+    })
   },
 )
 
-test.each(cartActions)(
-  '$kind: a failed request keeps the dialog available for retry',
-  async action => {
-    const request = action.kind === 'cancel'
-      ? api.cancelCart
-      : api.leaveCart
-    request.mockRejectedValueOnce(
-      new Error('Please try again'),
+test.each(leavingUsers)(
+  '$role can retry after leaving fails',
+  async ({ owneruserid }) => {
+    api.getMyMessageCarts.mockResolvedValue([
+      { ...cart, owneruserid },
+    ])
+
+    api.leaveCart.mockRejectedValueOnce(
+      new Error('Could not leave this cart'),
     )
-    const { user, dialog } = await openCartAction(action)
-    await user.click(
-      within(dialog).getByRole('button', {
-        name: action.button,
-      }),
-    )
-    expect(
-      (await within(dialog).findByRole('alert')).textContent,
-    ).toContain('Please try again')
-    expect(
-      within(dialog).getByRole('button', {
-        name: action.button,
-      }).disabled,
-    ).toBe(false)
-    const sidebar = screen.getByRole('complementary', {
-      name: 'My Carts',
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    const user = userEvent.setup()
+    const button = await openLeaveDetails(owneruserid)
+    await user.click(button)
+
+    expect((await screen.findByRole('alert')).textContent)
+      .toContain('Could not leave this cart')
+
+    expect(button.disabled).toBe(false)
+    expect(api.leaveCart).toHaveBeenCalledExactlyOnceWith(10)
+
+    api.leaveCart.mockResolvedValueOnce(null)
+    api.getMyMessageCarts.mockResolvedValue([])
+
+    await user.click(button)
+
+    await waitFor(() => {
+      expect(api.leaveCart).toHaveBeenCalledTimes(2)
+      expect(
+        screen.queryByRole('button', { name: /Cart #10/ }),
+      ).toBeNull()
     })
+  },
+)
+
+async function openOwnedCartDetails() {
+  render(
+    <MemoryRouter initialEntries={['/messages/10?view=details']}>
+      <Routes>
+        <Route
+          path="/messages/:cartId?"
+          element={<MessagingPage />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  )
+  await screen.findByRole('heading', { name: 'Cart setup' })
+}
+
+test('owner can update cart notes', async () => {
+  api.updateCartFields.mockResolvedValue({
+    ...cart,
+    notes: 'Meet outside the library',
+  })
+  const user = userEvent.setup()
+  await openOwnedCartDetails()
+  await user.click(
+    screen.getByRole('button', { name: 'Edit notes' }),
+  )
+  await user.type(
+    screen.getByRole('textbox', { name: 'Cart notes' }),
+    'Meet outside the library',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(api.updateCartFields).toHaveBeenCalledWith(10, {
+    notes: 'Meet outside the library',
+  })
+  expect(
+    await screen.findByText('Meet outside the library'),
+  ).toBeTruthy()
+})
+
+test('owner can clear cart notes', async () => {
+  api.getMyMessageCarts.mockResolvedValue([
+    { ...cart, notes: 'Old notes' },
+  ])
+  api.updateCartFields.mockResolvedValue({
+    ...cart,
+    notes: null,
+  })
+  const user = userEvent.setup()
+  await openOwnedCartDetails()
+  await user.click(
+    screen.getByRole('button', { name: 'Edit notes' }),
+  )
+  await user.clear(
+    screen.getByRole('textbox', { name: 'Cart notes' }),
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(api.updateCartFields).toHaveBeenCalledWith(10, {
+    notes: null,
+  })
+  expect(await screen.findByText('No notes added')).toBeTruthy()
+})
+
+test('owner can update the deadline using local time', async () => {
+  const localDeadline = '2099-12-20T18:30'
+  const expectedDeadline = new Date(localDeadline).toISOString()
+  api.updateCartFields.mockResolvedValue({
+    ...cart,
+    deadline: expectedDeadline,
+  })
+  const user = userEvent.setup()
+  await openOwnedCartDetails()
+  await user.click(
+    screen.getByRole('button', { name: 'Edit deadline' }),
+  )
+  fireEvent.change(screen.getByLabelText('Cart deadline'), {
+    target: { value: localDeadline },
+  })
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(api.updateCartFields).toHaveBeenCalledWith(10, {
+    deadline: expectedDeadline,
+  })
+  await waitFor(() => {
+    expect(screen.queryByLabelText('Cart deadline')).toBeNull()
+  })
+})
+
+test('rejects a deadline in the past', async () => {
+  const user = userEvent.setup()
+  await openOwnedCartDetails()
+  await user.click(
+    screen.getByRole('button', { name: 'Edit deadline' }),
+  )
+  fireEvent.change(screen.getByLabelText('Cart deadline'), {
+    target: { value: '2000-01-01T12:00' },
+  })
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(api.updateCartFields).not.toHaveBeenCalled()
+  expect(
+    (await screen.findAllByRole('alert')).some(element =>
+      element.textContent.includes('Choose a deadline in the future.'),
+    ),
+  ).toBe(true)
+})
+
+test.each(['Closed', 'Completed', 'Canceled'])(
+  'hides notes and deadline editors for a %s cart',
+  async status => {
+    api.getMyMessageCarts.mockResolvedValue([
+      { ...cart, status },
+    ])
+    await openOwnedCartDetails()
     expect(
-      within(sidebar).getByRole('button', {
-        name: /Cart #10/,
-      }),
-    ).toBeTruthy()
-    expect(request).toHaveBeenCalledExactlyOnceWith(10)
+      screen.queryByRole('button', { name: 'Edit notes' }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Edit deadline' }),
+    ).toBeNull()
   },
 )

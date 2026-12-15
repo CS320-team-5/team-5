@@ -6,7 +6,7 @@ from decimal import Decimal
 from app.services.cart import check_owner
 from datetime import datetime, timedelta, timezone
 from postgrest.exceptions import APIError
-from app.models.cart import Cart, CartCreate, CartUpdate
+from app.models.cart import Cart, CartCreate, CartOwnershipTransfer, CartUpdate
 import app.services.cart as cart_service
 
 FIXED_NOW = datetime(2026, 11, 1, 12, tzinfo=timezone.utc)
@@ -167,12 +167,15 @@ def test_owner_alone_can_change_cart(full_cart, session, changes):
     result = cart_service.update_cart(body=body, cart_id=1, session=session)
     assert result == updated
     session.db.rpc.assert_called_once()
-    assert session.db.rpc.call_args.args[0] == "update_cart_with_rules"
+    expected_function = (
+        "update_cart_minimum" if "minimumamount" in changes
+        else "update_cart_with_rules"
+    )
+    assert session.db.rpc.call_args.args[0] == expected_function
 
 @pytest.mark.parametrize("changes", [
     {"storeid": 2},
     {"location": "Boston"},
-    {"minimumamount": "30.00"},
 ])
 
 def test_participants_prevent_unwanted_updates(
@@ -190,6 +193,58 @@ def test_participants_prevent_unwanted_updates(
 
     assert error.value.status_code == 409
     session.db.rpc.assert_not_called()
+
+def test_owner_can_change_minimum_after_participant_joins(full_cart, session):
+    updated = full_cart.model_copy(update={"minimumamount": Decimal("30.00")})
+    session.db.rpc.return_value.execute.return_value.data = [
+        updated.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(
+        body=CartUpdate(minimumamount="30.00"),
+        cart_id=1,
+        session=session,
+    )
+
+    assert result.minimumamount == Decimal("30.00")
+    session.db.rpc.assert_called_once_with(
+        "update_cart_minimum",
+        {"p_cartid": 1, "p_minimumamount": "30.00"},
+    )
+
+def test_owner_can_change_title(full_cart, session):
+    updated = full_cart.model_copy(update={"title": "New title"})
+    session.db.rpc.return_value.execute.return_value.data = [
+        updated.model_dump(mode="json")
+    ]
+
+    result = cart_service.update_cart(
+        body=CartUpdate(title="New title"),
+        cart_id=1,
+        session=session,
+    )
+
+    assert result.title == "New title"
+    session.db.rpc.assert_called_once_with(
+        "update_cart_title",
+        {"p_cartid": 1, "p_title": "New title"},
+    )
+
+def test_owner_can_transfer_cart(full_cart, session):
+    updated = full_cart.model_copy(update={"owneruserid": 8})
+    session.db.rpc.return_value.execute.return_value.data = [
+        updated.model_dump(mode="json")
+    ]
+
+    result = cart_service.transfer_cart_ownership(
+        1, CartOwnershipTransfer(new_owner_userid=8), session
+    )
+
+    assert result.owneruserid == 8
+    session.db.rpc.assert_called_once_with(
+        "transfer_cart_ownership",
+        {"p_cartid": 1, "p_new_owner_userid": 8},
+    )
 
 # Checks that the owner can extend the deadline even after another user joins.
 def test_participants_allow_deadline_extension(full_cart, session):

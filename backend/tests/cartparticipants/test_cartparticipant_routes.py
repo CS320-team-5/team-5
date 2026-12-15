@@ -155,6 +155,17 @@ def test_leave_cart_route(authenticated_client, user_session, mock_service):
     assert response.content == b""
     mock_service.leave_cart.assert_called_once_with(cart_id=1, session=user_session)
 
+def test_kick_participant_route(authenticated_client, user_session, mock_service):
+    mock_service.kick_participant.return_value = None
+
+    response = authenticated_client.delete("/api/cart/1/participants/2")
+
+    assert response.status_code == 204
+    assert response.content == b""
+    mock_service.kick_participant.assert_called_once_with(
+        cart_id=1, participant_user_id=2, session=user_session
+    )
+
 
 # Checks that invalid cart IDs are rejected before reaching the service.
 @pytest.mark.parametrize("cart_id", ["0", "-1", "abc"])
@@ -168,3 +179,12 @@ def test_participant_routes_reject_invalid_id(
     response = authenticated_client.request(method, path.format(cart_id=cart_id))
     assert response.status_code == 422
     getattr(mock_service, service_method).assert_not_called()
+
+
+def test_kick_route_rejects_invalid_participant_id(
+    authenticated_client, mock_service
+):
+    response = authenticated_client.delete("/api/cart/1/participants/0")
+
+    assert response.status_code == 422
+    mock_service.kick_participant.assert_not_called()

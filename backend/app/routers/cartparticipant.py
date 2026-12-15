@@ -85,3 +85,21 @@ def leave_cart(
     )
 
     return Response(status_code=204)
+
+
+@router.delete(
+    "/{cart_id}/participants/{participant_user_id}",
+    status_code=204,
+)
+def kick_participant(
+    cart_id: int = Path(gt=0),
+    participant_user_id: int = Path(gt=0),
+    session: AuthSession = Depends(get_auth_session),
+):
+    participant_service.kick_participant(
+        cart_id=cart_id,
+        participant_user_id=participant_user_id,
+        session=session,
+    )
+
+    return Response(status_code=204)
