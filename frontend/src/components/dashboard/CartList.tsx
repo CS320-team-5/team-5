@@ -1,5 +1,5 @@
 import { type CartDetails } from '../../types/cart';
-import { UserRoundPlus } from "lucide-react";
+import { ShoppingBasket, UserRoundPlus } from "lucide-react";
 import { useState } from 'react';
 import { joinCart } from '../../services/cart';
 import { Link } from "react-router";
@@ -150,19 +150,36 @@ export function CartList({
             <div className="progress-fill" style={{ width: `${percentage}%` }}></div>
           </div>
         </div>
-        <button
-          className="join-button"
-          type="button"
-          disabled={joinedCarts.has(cartDetails.id) || isFull || isExpired}
-          onClick={() => {
-            setAmount('');
-            setError(null);
-            setSelectedCart(cartDetails);
-          }}
-        >
-          <UserRoundPlus size={14} strokeWidth={3}/>
-          {joinedCarts.has(cartDetails.id) ? "Joined": isExpired ? "Closed": isFull ? "Cart full" : "Join Cart"}
-        </button>
+        {
+          joinedCarts.has(cartDetails.id)
+          ? 
+            // <button
+            //   className="view-cart-button"
+            //   type="button"
+            //   onClick={() => {
+                
+            //   }}
+            // >
+            //   I'm a burger
+            // </button>
+            <Link className="join-button" to={`/messages/${cartDetails.id}`}>
+              <ShoppingBasket size={14} strokeWidth={3}/>
+              View Cart
+            </Link>
+          : <button
+              className="join-button"
+              type="button"
+              disabled={isFull || isExpired}
+              onClick={() => {
+                setAmount('');
+                setError(null);
+                setSelectedCart(cartDetails);
+              }}
+            >
+              <UserRoundPlus size={14} strokeWidth={3}/>
+              {isExpired ? "Closed": isFull ? "Cart full" : "Join Cart"}
+            </button>
+        }
       </div>
     );
   }).concat(selectedCart ? [
