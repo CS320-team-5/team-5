@@ -1,8 +1,10 @@
 from datetime import date
 from decimal import Decimal
-from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from .cart import CartStatus
+from .cartparticipant import ParticipantStatus
 
 
 class UserUpdate(BaseModel):
@@ -42,11 +44,11 @@ class UserCartActivity(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cartid: int
-    status: Literal["Active", "Closed", "Completed", "Canceled"]
+    status: CartStatus
     deadline: AwareDatetime
     owneruserid: int
     storeid: int
-    participant_status: Literal["Active", "Inactive"] | None = None
+    participant_status: ParticipantStatus | None = None
     amountcontributed: Decimal | None = None
     paymentconfirmed: bool | None = None
     joindate: date | None = None

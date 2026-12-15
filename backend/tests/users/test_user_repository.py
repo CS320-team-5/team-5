@@ -3,8 +3,8 @@ from unittest.mock import MagicMock
 from app.repositories.user import (
     PUBLIC_USER_COLUMNS,
     get_public_completed_cart_count,
-    get_my_cart_activity,
     get_user,
+    get_user_activity,
     update_user,
 )
 
@@ -55,64 +55,100 @@ def _query(rows):
     return query
 
 
-def test_my_activity_includes_inactive_own_records_and_owned_carts_only(fake_db):
-    participants = _query([{
-        "cartid": 1,
+def test_get_user_activity_combines_owned_and_joined_carts(fake_db):
+    participant_query = _query([{
+        "cartid": 2,
         "status": "Inactive",
-        "amountcontributed": "10.00",
+        "amountcontributed": "25.00",
         "paymentconfirmed": True,
-        "joindate": "2026-01-01",
+        "joindate": "2025-01-03",
     }])
-    owned_ids = _query([{"cartid": 2}])
-    carts = _query([
-        {
-            "cartid": 1,
-            "status": "Completed",
-            "deadline": "2026-12-01T00:00:00Z",
-            "owneruserid": 9,
-            "storeid": 3,
-        },
-        {
-            "cartid": 2,
-            "status": "Canceled",
-            "deadline": "2026-12-31T00:00:00Z",
-            "owneruserid": 2,
-            "storeid": 4,
-        },
-    ])
-    fake_db.table.side_effect = [participants, owned_ids, carts]
+    owned_cart_query = _query([{
+        "cartid": 1,
+        "status": "Active",
+        "deadline": "2025-01-04T12:00:00Z",
+        "owneruserid": 7,
+        "storeid": 3,
+    }])
+    joined_cart_query = _query([{
+        "cartid": 2,
+        "status": "Completed",
+        "deadline": "2025-01-04T12:00:00Z",
+        "owneruserid": 8,
+        "storeid": 4,
+    }])
+    fake_db.table.side_effect = [participant_query, owned_cart_query, joined_cart_query]
 
-    result = get_my_cart_activity(fake_db, 2)
+    result = get_user_activity(fake_db, 7)
 
+    participant_query.eq.assert_called_once_with("userid", 7)
+    owned_cart_query.eq.assert_called_once_with("owneruserid", 7)
+    joined_cart_query.in_.assert_called_once_with("cartid", [2])
     assert result == [
         {
             "cartid": 1,
-            "status": "Completed",
-            "deadline": "2026-12-01T00:00:00Z",
-            "owneruserid": 9,
+            "status": "Active",
+            "deadline": "2025-01-04T12:00:00Z",
+            "owneruserid": 7,
             "storeid": 3,
-            "participant_status": "Inactive",
-            "amountcontributed": "10.00",
-            "paymentconfirmed": True,
-            "joindate": "2026-01-01",
-        },
-        {
-            "cartid": 2,
-            "status": "Canceled",
-            "deadline": "2026-12-31T00:00:00Z",
-            "owneruserid": 2,
-            "storeid": 4,
             "participant_status": None,
             "amountcontributed": None,
             "paymentconfirmed": None,
             "joindate": None,
         },
+        {
+            "cartid": 2,
+            "status": "Completed",
+            "deadline": "2025-01-04T12:00:00Z",
+            "owneruserid": 8,
+            "storeid": 4,
+            "participant_status": "Inactive",
+            "amountcontributed": "25.00",
+            "paymentconfirmed": True,
+            "joindate": "2025-01-03",
+        },
     ]
-    participants.select.assert_called_once_with(
-        "cartid,status,amountcontributed,paymentconfirmed,joindate"
-    )
-    participants.eq.assert_called_once_with("userid", 2)
-    assert carts.select.call_args.args[0] == "cartid,status,deadline,owneruserid,storeid"
+
+
+def test_get_user_activity_normalizes_infinite_join_date(fake_db):
+    participant_query = _query([
+        {
+            "cartid": 2,
+            "status": "Inactive",
+            "amountcontributed": "25.00",
+            "paymentconfirmed": False,
+            "joindate": "infinity",
+        },
+        {
+            "cartid": 3,
+            "status": "Inactive",
+            "amountcontributed": "10.00",
+            "paymentconfirmed": False,
+            "joindate": "not-a-date",
+        },
+    ])
+    owned_cart_query = _query([])
+    joined_cart_query = _query([
+        {
+            "cartid": 2,
+            "status": "Completed",
+            "deadline": "2025-01-04T12:00:00Z",
+            "owneruserid": 8,
+            "storeid": 4,
+        },
+        {
+            "cartid": 3,
+            "status": "Canceled",
+            "deadline": "2025-01-04T12:00:00Z",
+            "owneruserid": 9,
+            "storeid": 5,
+        },
+    ])
+    fake_db.table.side_effect = [participant_query, owned_cart_query, joined_cart_query]
+
+    result = get_user_activity(fake_db, 7)
+
+    assert all(row["joindate"] is None for row in result)
 
 
 def test_public_completed_cart_count_deduplicates_owned_and_joined_carts(fake_db):
@@ -126,26 +162,3 @@ def test_public_completed_cart_count_deduplicates_owned_and_joined_carts(fake_db
     assert participants.eq.call_args.args == ("userid", 7)
     assert completed.in_.call_args.args == ("cartid", [1, 2, 3])
     assert completed.eq.call_args.args == ("status", "Completed")
-
-
-def test_my_activity_ignores_non_finite_historical_join_date(fake_db):
-    participants = _query([{
-        "cartid": 1,
-        "status": "Inactive",
-        "amountcontributed": "10.00",
-        "paymentconfirmed": False,
-        "joindate": "infinity",
-    }])
-    owned_ids = _query([])
-    carts = _query([{
-        "cartid": 1,
-        "status": "Completed",
-        "deadline": "2026-12-01T00:00:00Z",
-        "owneruserid": 9,
-        "storeid": 3,
-    }])
-    fake_db.table.side_effect = [participants, owned_ids, carts]
-
-    result = get_my_cart_activity(fake_db, 7)
-
-    assert result[0]["joindate"] is None

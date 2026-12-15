@@ -1,3 +1,5 @@
+from datetime import date
+
 from supabase import Client
 
 
@@ -74,9 +76,8 @@ def get_public_completed_cart_count(db: Client, user_id: int) -> int:
     return len({row["cartid"] for row in completed})
 
 
-def get_my_cart_activity(db: Client, user_id: int) -> list[dict]:
-    """Return owned carts and this user's own participation history only."""
-    participants = (
+def get_user_activity(db: Client, user_id: int) -> list[dict]:
+    participant_rows = (
         db.table("cartparticipant")
         .select(
             "cartid,status,amountcontributed,paymentconfirmed,joindate"
@@ -85,53 +86,54 @@ def get_my_cart_activity(db: Client, user_id: int) -> list[dict]:
         .execute()
         .data
     )
-    owned_ids = (
+    owned_carts = (
         db.table("cart")
-        .select("cartid")
+        .select("cartid,status,deadline,owneruserid,storeid")
         .eq("owneruserid", user_id)
         .execute()
         .data
     )
-    cart_ids = {row["cartid"] for row in participants}
-    cart_ids.update(row["cartid"] for row in owned_ids)
-    if not cart_ids:
-        return []
-
-    carts = (
+    participant_cart_ids = {
+        row["cartid"] for row in participant_rows
+    } - {cart["cartid"] for cart in owned_carts}
+    joined_carts = (
         db.table("cart")
         .select("cartid,status,deadline,owneruserid,storeid")
-        .in_("cartid", sorted(cart_ids))
+        .in_("cartid", sorted(participant_cart_ids))
         .execute()
         .data
+        if participant_cart_ids
+        else []
     )
-    cart_by_id = {row["cartid"]: row for row in carts}
-    activity = []
-    participant_cart_ids = set()
-    for participant in participants:
-        cart = cart_by_id.get(participant["cartid"])
-        if cart is None:
-            continue
-        participant_cart_ids.add(participant["cartid"])
-        join_date = participant["joindate"]
-        if isinstance(join_date, str) and join_date.lower() in {"infinity", "-infinity"}:
-            join_date = None
-        activity.append({
+
+    carts_by_id = {
+        cart["cartid"]: cart
+        for cart in [*owned_carts, *joined_carts]
+    }
+    participants_by_cart_id = {
+        row["cartid"]: row for row in participant_rows
+    }
+    return [
+        {
             **cart,
-            "participant_status": participant["status"],
-            "amountcontributed": participant["amountcontributed"],
-            "paymentconfirmed": participant["paymentconfirmed"],
-            "joindate": join_date,
-        })
+            "participant_status": participant.get("status"),
+            "amountcontributed": participant.get("amountcontributed"),
+            "paymentconfirmed": participant.get("paymentconfirmed"),
+            "joindate": _finite_join_date(participant.get("joindate")),
+        }
+        for cart_id, cart in sorted(carts_by_id.items())
+        for participant in [participants_by_cart_id.get(cart_id, {})]
+    ]
 
-    for cart_id in sorted(set(cart_by_id) - participant_cart_ids):
-        cart = cart_by_id[cart_id]
-        if cart["owneruserid"] == user_id:
-            activity.append({
-                **cart,
-                "participant_status": None,
-                "amountcontributed": None,
-                "paymentconfirmed": None,
-                "joindate": None,
-            })
 
-    return sorted(activity, key=lambda row: row["cartid"])
+def _finite_join_date(value: str | date | None) -> str | date | None:
+    """Reject non-finite or malformed dates that cannot form chart buckets."""
+    if value is None or isinstance(value, date):
+        return value
+    if value.lower() in {"infinity", "-infinity"}:
+        return None
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value

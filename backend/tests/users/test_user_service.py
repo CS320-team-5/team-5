@@ -41,6 +41,27 @@ def test_get_user_missing_returns_404(monkeypatch, fake_db):
     assert error.value.status_code == 404
 
 
+def test_get_user_activity_uses_signed_in_user_rows(monkeypatch, fake_db):
+    rows = [{
+        "cartid": 15,
+        "status": "Completed",
+        "deadline": "2025-01-04T12:00:00Z",
+        "owneruserid": 8,
+        "storeid": 4,
+        "participant_status": "Inactive",
+        "amountcontributed": "25.00",
+        "paymentconfirmed": True,
+        "joindate": "2025-01-03",
+    }]
+    get_activity = MagicMock(return_value=rows)
+    monkeypatch.setattr(user_service.user_repository, "get_user_activity", get_activity)
+
+    result = user_service.get_user_activity(fake_db, 7)
+
+    assert result[0].model_dump(mode="json") == rows[0]
+    get_activity.assert_called_once_with(fake_db, 7)
+
+
 def test_update_user_targets_requested_id(monkeypatch, user_session, user_row):
     update_user = MagicMock(return_value={**user_row, "name": "Changed"})
     monkeypatch.setattr(user_service.user_repository, "update_user", update_user)

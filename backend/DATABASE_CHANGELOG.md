@@ -3,12 +3,13 @@
 Run pending SQL manually in Supabase SQL Editor. Each entry records its own
 state and verification result.
 
-## Pending — guarded cart capacity updates
+## Applied manually — guarded cart capacity updates
 
-Install this RPC manually in Supabase SQL Editor. It locks the cart row used
-by `join_cart`, then validates the active count before changing capacity. This
-serializes capacity edits with concurrent joins. The same SQL is recorded in
-`backend/migrations/005_update_cart_capacity.sql`. It has not been executed.
+This RPC was installed manually in Supabase and verified. It locks the cart
+row used by `join_cart`, then validates the active count before changing
+capacity, serializing capacity edits with concurrent joins. The installation
+SQL and verification queries are retained below; no migration was executed
+for this merge.
 
 ```sql
 BEGIN;

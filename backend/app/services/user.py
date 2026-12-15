@@ -5,13 +5,8 @@ from httpx import RequestError
 from postgrest.exceptions import APIError
 from supabase import Client
 
-from ..dependencies.auth import AuthSession
 from ..models.user import (
-    PublicUserActivity,
-    UserCartActivity,
-    UserProfile,
-    UserPublic,
-    UserUpdate,
+    PublicUserActivity, UserCartActivity, UserProfile, UserPublic, UserUpdate,
 )
 from ..repositories import user as user_repository
 
@@ -117,9 +112,9 @@ def get_public_user_activity(
     return PublicUserActivity.model_validate(row)
 
 
-def get_my_cart_activity(session: AuthSession) -> list[UserCartActivity]:
+def get_user_activity(db: Client, user_id: int) -> list[UserCartActivity]:
     try:
-        rows = user_repository.get_my_cart_activity(session.db, session.user_id)
+        rows = user_repository.get_user_activity(db, user_id)
     except (APIError, RequestError) as error:
         _raise_database_error(error)
     return [UserCartActivity.model_validate(row) for row in rows]
